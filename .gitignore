@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+extension/chromium/
+extension/firefox/
+extension/safari/

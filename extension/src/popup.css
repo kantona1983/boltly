@@ -1,0 +1,37 @@
+:root {
+  --bg: #ffffff; --card: #f4f6fb; --text: #151925; --sub: #69718a; --line: #e4e7ee;
+  --accent: #3b6cf6; --accent-h: #2f59d6; --green: #16a34a; --red: #dc2626;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161922; --card: #1f2330; --text: #e7e9ef; --sub: #8a92a6; --line: #2a2f3e;
+          --accent: #4f7cff; --accent-h: #3f68e6; --green: #22c55e; --red: #f05252; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; width: 320px; background: var(--bg); color: var(--text);
+       font: 13px "Segoe UI", system-ui, sans-serif; }
+header { display: flex; gap: 12px; align-items: center; padding: 16px; border-bottom: 1px solid var(--line); }
+header img { width: 36px; height: 36px; }
+.name { font-size: 16px; font-weight: 700; }
+.status { display: flex; align-items: center; gap: 6px; color: var(--sub); font-size: 12px; margin-top: 2px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sub); }
+.status.on .dot { background: var(--green); }
+.status.off .dot { background: var(--red); }
+section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.label { font-size: 11px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: .04em; }
+.page-title { margin: 6px 0 10px; font-weight: 600; overflow: hidden; display: -webkit-box;
+              -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.row { display: flex; gap: 8px; }
+select { flex: 0 0 110px; padding: 8px; border-radius: 8px; border: 1px solid var(--line);
+         background: var(--card); color: var(--text); font: inherit; }
+button { font: inherit; cursor: pointer; border-radius: 8px; padding: 9px 12px; border: 0; }
+.primary { flex: 1; background: var(--accent); color: #fff; font-weight: 600; }
+.primary:hover { background: var(--accent-h); }
+.secondary { width: 100%; margin-top: 8px; background: var(--card); color: var(--text); border: 1px solid var(--line); }
+.secondary:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+.switch-row { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+.switch-row input { width: 36px; height: 20px; accent-color: var(--accent); }
+.hint { color: var(--sub); font-size: 12px; margin-top: 6px; line-height: 1.4; }
+footer { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; }
+.link { background: none; color: var(--accent); padding: 4px 0; font-weight: 600; }
+#msg { color: var(--sub); font-size: 12px; }

@@ -1,0 +1,23 @@
+body.links { width: auto; max-width: 980px; margin: 0 auto; padding: 0 24px 40px; }
+.lh { border: 0; padding: 22px 0 14px; }
+.lh .page { color: var(--sub); font-size: 12.5px; margin-top: 2px; word-break: break-all; }
+.bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 6px 0 12px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; }
+.chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
+.chip b { color: var(--sub); font-weight: 600; margin-inline-start: 4px; }
+#q { flex: 1; min-width: 200px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; }
+.tools { display: flex; gap: 10px; align-items: center; padding: 8px 0 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
+.tools .all { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-inline-end: auto; }
+.tools select { padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; }
+.tools .primary { flex: 0 0 auto; }
+.list { display: flex; flex-direction: column; }
+.it { display: grid; grid-template-columns: auto 56px minmax(0, 1fr); gap: 12px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.it:hover { background: var(--card); }
+.it .ext { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--accent); text-align: center;
+           padding: 4px 0; border-radius: 6px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.it .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.it .u { color: var(--sub); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg { padding: 14px 0; color: var(--sub); }
+.msg.ok { color: var(--green); }
+.msg.err { color: var(--red); }

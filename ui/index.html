@@ -1,0 +1,399 @@
+<!doctype html>
+<html data-theme="dark" lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Boltly</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="logo.png" alt="">
+      <div><div class="brand-name">Bolt<b>ly</b></div><div class="brand-ver" id="ver"></div></div>
+    </div>
+    <div class="nav-label" data-i18n="library">Library</div>
+    <nav class="nav" id="nav-status"></nav>
+    <div class="nav-label" data-i18n="categories">Categories</div>
+    <nav class="nav" id="nav-cats"></nav>
+    <div class="side-foot">
+      <nav class="nav"><button id="open-stats"><svg class="i" data-i="chart"></svg><span data-i18n="stats"></span></button>
+        <button id="open-settings"><svg class="i" data-i="settings"></svg><span data-i18n="settings">Settings</span></button></nav>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div class="tb-title">
+        <h1 id="view-title"></h1>
+        <div class="sub" id="view-sub">&nbsp;</div>
+      </div>
+      <label class="search"><svg class="i" data-i="search"></svg>
+        <input id="search" data-i18n-ph="search" spellcheck="false"><kbd data-i18n="kbd.search">Ctrl F</kbd></label>
+    </header>
+
+    <section class="composer" id="composer">
+      <div class="c-row">
+        <label class="url"><svg class="i" data-i="link"></svg>
+          <input id="url" data-i18n-ph="url.ph" spellcheck="false" autocomplete="off" dir="auto">
+          <button type="button" class="paste-btn" id="paste" data-i18n-title="paste.h"><svg class="i" data-i="paste"></svg><span data-i18n="paste"></span></button></label>
+        <div class="select"><select id="quality"></select><svg class="i" data-i="chev"></svg></div>
+        <button class="btn-primary" id="add"><svg class="i" data-i="bolt"></svg><span data-i18n="download">Download</span></button>
+      </div>
+      <div class="c-opts">
+        <span class="c-lbl" data-i18n="c.saveto"></span>
+        <button class="chip-btn" id="pick-dir" data-i18n-title="pick.dir"><svg class="i" data-i="folder"></svg><span id="dir" dir="ltr"></span></button>
+        <span class="c-sep"></span>
+        <label class="chip-btn queue-pick" data-i18n-title="queue.title"><svg class="i" data-i="clock"></svg>
+          <select id="queue"><option value="main" data-i18n="queue.main"></option><option value="scheduled" data-i18n="queue.scheduled"></option></select></label>
+        <label class="toggle"><span class="switch"><input type="checkbox" id="playlist" checked><i></i></span><span data-i18n="whole.playlist">Download whole playlist</span></label>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <div class="tb-group">
+        <button class="tb-btn" id="resume-all"><svg class="i" data-i="play"></svg><span data-i18n="resume.all"></span></button>
+        <button class="tb-btn" id="pause-all"><svg class="i" data-i="pause"></svg><span data-i18n="pause.all"></span></button>
+      </div>
+      <div class="tb-group">
+        <button class="tb-btn" id="clear-done"><svg class="i" data-i="eraser"></svg><span data-i18n="clear.done"></span></button>
+        <button class="tb-btn" id="delete-many"><svg class="i" data-i="trash"></svg><span data-i18n="d.open"></span></button>
+      </div>
+      <div class="info" id="list-info"></div>
+      <label class="tb-btn limit-btn" data-i18n-title="limit.title"><svg class="i" data-i="gauge"></svg>
+        <select id="limit-quick"></select><svg class="i chev" data-i="chev"></svg></label>
+    </div>
+
+    <div class="list-wrap">
+      <div class="list-head"><span></span><span data-i18n="col.name"></span><span class="h-size" data-i18n="col.size"></span>
+        <span class="h-prog" data-i18n="col.progress"></span><span class="h-speed" data-i18n="col.speed"></span><span></span></div>
+      <div class="list" id="list" tabindex="0"></div>
+    </div>
+
+    <footer class="statusbar">
+      <span class="sb-item sb-speed"><svg class="i" data-i="down"></svg><b id="sb-speed">0 B/s</b></span>
+      <svg class="spark" id="spark" viewBox="0 0 150 36" preserveAspectRatio="none">
+        <defs><linearGradient id="sparkfill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#6470ff" stop-opacity=".35"/><stop offset="1" stop-color="#6470ff" stop-opacity="0"/>
+        </linearGradient></defs>
+        <path class="a" d=""/><path class="l" d=""/>
+      </svg>
+      <span class="sb-sep"></span>
+      <span class="sb-item"><svg class="i" data-i="active"></svg><span id="sb-active"></span></span>
+      <span class="sb-sep"></span>
+      <span class="sb-item" id="sb-disk-w"><svg class="i" data-i="disk"></svg><span id="sb-disk"></span></span>
+      <button class="ext-card" id="ext-card">
+        <span class="dot"></span>
+        <div><span class="t1" id="ext-t1"></span><span class="t2" id="ext-t2"></span></div>
+      </button>
+    </footer>
+  </main>
+</div>
+
+<div class="menu" id="menu"></div>
+<div class="toasts" id="toasts"></div>
+<div class="power upd" id="upd" hidden><svg class="i" data-i="bolt"></svg><span id="upd-t"></span>
+  <button class="btn-primary sm" id="upd-go" data-i18n="up.install"></button><button class="btn" id="upd-later" data-i18n="up.later"></button></div>
+
+<!-- statistics -->
+<div class="scrim" id="stats">
+  <div class="sheet st-sheet">
+    <div class="sheet-head"><div class="del-icon info-icon"><svg class="i" data-i="chart"></svg></div>
+      <div><h2 data-i18n="st.title"></h2><p id="st-sub"></p></div>
+      <button class="icon-btn" data-close><svg class="i" data-i="x"></svg></button></div>
+    <div class="sheet-body" id="st-body"></div>
+  </div>
+</div>
+
+<!-- welcome -->
+<div class="scrim" id="welcome">
+  <div class="sheet small-sheet">
+    <div class="w-hero"><img src="logo.png" alt=""><h2 data-i18n="w.title"></h2><p data-i18n="w.sub"></p></div>
+    <div class="sheet-body">
+      <div class="card">
+        <div class="setting"><div class="lbl"><b data-i18n="w.lang"></b></div>
+          <div class="seg" id="w-lang"><button data-v="en">English</button><button data-v="ar">العربية</button></div></div>
+        <div class="setting"><div class="lbl"><b data-i18n="w.folder"></b><small id="w-dir" dir="ltr"></small></div>
+          <button class="btn" id="w-pick"><svg class="i" data-i="folder"></svg><span data-i18n="s.change"></span></button></div>
+        <div class="setting"><div class="lbl"><b id="w-start-l" data-i18n="w.start"></b><small data-i18n="w.start.h"></small></div>
+          <span class="switch"><input type="checkbox" id="w-start" checked><i></i></span></div>
+        <div class="setting"><div class="lbl"><b data-i18n="w.browser"></b><small data-i18n="w.browser.h"></small></div>
+          <button class="btn" id="w-browser"><svg class="i" data-i="ext"></svg><span data-i18n="w.browser.btn"></span></button></div>
+      </div>
+    </div>
+    <div class="sheet-foot"><button class="btn" id="w-skip" data-i18n="w.skip"></button>
+      <button class="btn-primary sm" id="w-go"><svg class="i" data-i="bolt"></svg><span data-i18n="w.go"></span></button></div>
+  </div>
+</div>
+
+<!-- report a problem -->
+<div class="scrim" id="report">
+  <div class="sheet small-sheet">
+    <div class="sheet-head"><div class="del-icon"><svg class="i" data-i="failed"></svg></div>
+      <div><h2 data-i18n="rp.title"></h2><p data-i18n="rp.sub"></p></div>
+      <button class="icon-btn" data-close><svg class="i" data-i="x"></svg></button></div>
+    <div class="sheet-body">
+      <textarea id="rp-text" class="text-in rp-text" data-i18n-ph="rp.ph"></textarea>
+      <h4 class="r-or" data-i18n="rp.log"></h4>
+      <pre class="rp-log" id="rp-log" dir="ltr"></pre>
+      <p class="r-msg" id="rp-msg"></p>
+    </div>
+    <div class="sheet-foot"><button class="btn" id="rp-issue" data-i18n="rp.issue" hidden></button>
+      <button class="btn-primary sm" id="rp-make" data-i18n="rp.make"></button></div>
+  </div>
+</div>
+
+<div class="power" id="power" hidden><svg class="i" data-i="power"></svg><span id="power-t"></span>
+  <button class="btn" id="power-cancel" data-i18n="pw.cancel"></button></div>
+
+<!-- choose quality / size / type / subtitles -->
+<div class="scrim" id="vinfo">
+  <div class="sheet v-sheet">
+    <div class="sheet-head">
+      <div><h2 data-i18n="v.title"></h2><p id="v-sub"></p></div>
+      <button class="icon-btn" data-close><svg class="i" data-i="x"></svg></button>
+    </div>
+    <div class="sheet-body" id="v-body"></div>
+    <div class="sheet-foot"><span class="v-note" id="v-note"></span>
+      <button class="btn" data-close data-i18n="d.cancel"></button>
+      <button class="btn-primary sm" id="v-go"><svg class="i" data-i="bolt"></svg><span data-i18n="v.download"></span></button></div>
+  </div>
+</div>
+
+<!-- channel -->
+<div class="scrim" id="chan">
+  <div class="sheet small-sheet">
+    <div class="sheet-head"><div><h2 data-i18n="c.title"></h2><p id="c-sub"></p></div>
+      <button class="icon-btn" data-close><svg class="i" data-i="x"></svg></button></div>
+    <div class="sheet-body"><div class="card" id="c-opts"></div></div>
+    <div class="sheet-foot"><button class="btn" data-close data-i18n="d.cancel"></button>
+      <button class="btn-primary sm" id="c-go"><svg class="i" data-i="bolt"></svg><span data-i18n="c.go"></span></button></div>
+  </div>
+</div>
+
+<!-- already downloaded -->
+<div class="scrim" id="dup">
+  <div class="sheet small-sheet">
+    <div class="sheet-head"><div class="del-icon info-icon"><svg class="i" data-i="copy"></svg></div>
+      <div><h2 data-i18n="dup.title"></h2><p id="dup-sub"></p></div></div>
+    <div class="sheet-body"><p class="dup-status" id="dup-status"></p></div>
+    <div class="sheet-foot"><button class="btn" id="dup-cancel" data-i18n="dup.cancel"></button>
+      <button class="btn" id="dup-open" data-i18n="dup.open"></button>
+      <button class="btn-primary sm" id="dup-again" data-i18n="dup.again"></button></div>
+  </div>
+</div>
+
+<!-- refresh an expired link -->
+<div class="scrim" id="relink">
+  <div class="sheet small-sheet">
+    <div class="sheet-head"><div class="del-icon info-icon"><svg class="i" data-i="link"></svg></div>
+      <div><h2 data-i18n="r.title"></h2><p id="r-sub"></p></div>
+      <button class="icon-btn" data-close><svg class="i" data-i="x"></svg></button></div>
+    <div class="sheet-body">
+      <div class="card r-card"><div class="setting"><div class="lbl"><b data-i18n="r.way1"></b><small data-i18n="r.way1.h"></small></div>
+        <button class="btn" id="r-open"><svg class="i" data-i="ext"></svg><span data-i18n="r.open"></span></button></div></div>
+      <h4 class="r-or" data-i18n="r.way2"></h4>
+      <div class="r-row"><input id="r-url" class="text-in" dir="ltr" spellcheck="false" placeholder="https://">
+        <button class="btn-primary sm" id="r-use" data-i18n="r.use"></button></div>
+      <p class="r-msg" id="r-msg"></p>
+    </div>
+  </div>
+</div>
+
+<!-- checksum -->
+<div class="scrim" id="hash">
+  <div class="sheet small-sheet">
+    <div class="sheet-head"><div class="del-icon ok-icon"><svg class="i" data-i="shield"></svg></div>
+      <div><h2 data-i18n="h.title"></h2><p id="h-sub"></p></div>
+      <button class="icon-btn" data-close><svg class="i" data-i="x"></svg></button></div>
+    <div class="sheet-body">
+      <div class="card" id="h-list"></div>
+      <h4 class="r-or" data-i18n="h.paste"></h4>
+      <input id="h-in" class="text-in mono" dir="ltr" spellcheck="false">
+      <p class="r-msg" id="h-msg"></p>
+    </div>
+  </div>
+</div>
+
+<!-- settings -->
+<div class="scrim" id="settings">
+  <div class="sheet set-sheet">
+    <div class="sheet-head">
+      <div class="del-icon info-icon"><svg class="i" data-i="settings"></svg></div>
+      <div><h2 data-i18n="s.title"></h2><p data-i18n="s.sub"></p></div>
+      <button class="icon-btn" data-close><svg class="i" data-i="x"></svg></button>
+    </div>
+    <div class="set-wrap">
+      <nav class="set-nav" id="set-nav">
+        <button data-tab="general" class="on"><svg class="i" data-i="sliders"></svg><span data-i18n="tab.general"></span></button>
+        <button data-tab="downloads"><svg class="i" data-i="active"></svg><span data-i18n="tab.downloads"></span></button>
+        <button data-tab="schedule"><svg class="i" data-i="clock"></svg><span data-i18n="tab.schedule"></span></button>
+        <button data-tab="videos"><svg class="i" data-i="video"></svg><span data-i18n="tab.videos"></span></button>
+        <button data-tab="network"><svg class="i" data-i="globe"></svg><span data-i18n="tab.network"></span></button>
+        <button data-tab="updates"><svg class="i" data-i="retry"></svg><span data-i18n="tab.updates"></span></button>
+        <button data-tab="backup"><svg class="i" data-i="archive"></svg><span data-i18n="tab.backup"></span></button>
+      </nav>
+      <div class="sheet-body set-body" id="set-body">
+        <section class="set-tab on" data-tab="general">
+          <div class="group"><h4 data-i18n="s.g.behaviour"></h4><div class="card">
+            <div class="setting"><div class="lbl"><b data-i18n="s.lang"></b></div>
+              <div class="seg" id="s-lang"><button data-v="en">English</button><button data-v="ar">العربية</button></div></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.theme"></b></div>
+              <div class="seg" id="s-theme"><button data-v="Dark" data-i18n="s.dark"></button><button data-v="Light" data-i18n="s.light"></button><button data-v="System" data-i18n="s.system"></button></div></div>
+            <div class="setting"><div class="lbl"><b id="s-autostart-lbl" data-i18n="s.autostart"></b><small data-i18n="s.autostart.h"></small></div>
+              <span class="switch"><input type="checkbox" id="s-autostart"><i></i></span></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.tray"></b><small data-i18n="s.tray.h"></small></div>
+              <span class="switch"><input type="checkbox" id="s-tray"><i></i></span></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.notif"></b><small data-i18n="s.notif.h"></small></div>
+              <span class="switch"><input type="checkbox" id="s-notif"><i></i></span></div>
+          </div></div>
+          <div class="group"><h4 data-i18n="s.g.browser"></h4><div class="card">
+            <div class="setting"><div class="lbl"><b data-i18n="s.ask"></b><small data-i18n="s.ask.h"></small></div>
+              <span class="switch"><input type="checkbox" id="s-ask"><i></i></span></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.clip"></b><small data-i18n="s.clip.h"></small></div>
+              <span class="switch"><input type="checkbox" id="s-clip"><i></i></span></div>
+          </div></div>
+        </section>
+
+        <section class="set-tab" data-tab="downloads">
+          <div class="group"><h4 data-i18n="s.g.downloads"></h4><div class="card">
+            <div class="setting"><div class="lbl"><b data-i18n="s.dir"></b><small id="s-dir" dir="ltr"></small></div>
+              <button class="btn" id="s-pick"><svg class="i" data-i="folder"></svg><span data-i18n="s.change"></span></button></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.sort"></b><small data-i18n="s.sort.h"></small></div>
+              <span class="switch"><input type="checkbox" id="s-sort"><i></i></span></div>
+          </div></div>
+          <div class="group"><h4 data-i18n="s.g.speed"></h4><div class="card">
+            <div class="setting"><div class="lbl"><b data-i18n="s.par"></b><small data-i18n="s.par.h"></small></div>
+              <div class="select sm"><select id="s-par"></select><svg class="i" data-i="chev"></svg></div></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.conn"></b><small data-i18n="s.conn.h"></small></div>
+              <div class="select sm"><select id="s-conn"></select><svg class="i" data-i="chev"></svg></div></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.limit"></b><small data-i18n="s.limit.h"></small></div>
+              <div class="select sm"><select id="s-limit"></select><svg class="i" data-i="chev"></svg></div></div>
+          </div></div>
+        </section>
+
+        <section class="set-tab" data-tab="schedule">
+          <div class="group"><h4 data-i18n="s.g.schedule"></h4><div class="card">
+            <div class="setting"><div class="lbl"><b data-i18n="s.queue"></b></div>
+              <div class="seg" id="s-queue"><button data-v="main" data-i18n="queue.main"></button><button data-v="scheduled" data-i18n="queue.scheduled"></button></div></div>
+            <div class="setting wrap"><div class="lbl"><b data-i18n="s.sched"></b><small data-i18n="s.sched.h"></small></div>
+              <div class="times"><input type="time" id="s-sched-a"><span data-i18n="s.and"></span><input type="time" id="s-sched-b"></div>
+              <span class="switch"><input type="checkbox" id="s-sched"><i></i></span></div>
+            <div class="setting wrap"><div class="lbl"><b data-i18n="s.limitrule"></b><small data-i18n="s.limitrule.h"></small></div>
+              <div class="times"><input type="time" id="s-lr-a"><span data-i18n="s.and"></span><input type="time" id="s-lr-b">
+                <div class="select sm"><select id="s-lr-rate"></select><svg class="i" data-i="chev"></svg></div></div>
+              <span class="switch"><input type="checkbox" id="s-lr"><i></i></span></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.whendone"></b><small data-i18n="s.whendone.h"></small></div>
+              <div class="select sm"><select id="s-whendone"><option value="nothing" data-i18n="wd.nothing"></option>
+                <option value="sleep" data-i18n="wd.sleep"></option><option value="shutdown" data-i18n="wd.shutdown"></option></select>
+                <svg class="i" data-i="chev"></svg></div></div>
+          </div></div>
+        </section>
+
+        <section class="set-tab" data-tab="videos">
+          <div class="group"><h4 data-i18n="s.g.files"></h4><div class="card">
+            <div class="setting"><div class="lbl"><b data-i18n="s.meta"></b><small data-i18n="s.meta.h"></small></div>
+              <span class="switch"><input type="checkbox" id="s-meta"><i></i></span></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.subs"></b><small data-i18n="s.subs.h"></small></div>
+              <div class="select sm"><select id="s-subs"><option value="" data-i18n="v.subs.none"></option>
+                <option value="ar" data-i18n="lang.ar"></option><option value="en" data-i18n="lang.en"></option></select>
+                <svg class="i" data-i="chev"></svg></div>
+              <label class="check small"><input type="checkbox" id="s-subs-embed"><i></i><span data-i18n="s.subs.embed"></span></label></div>
+          </div></div>
+          <div class="group"><h4 data-i18n="s.g.tools"></h4><div class="card">
+            <div class="setting"><div class="lbl"><b data-i18n="s.ytdlp"></b><small id="s-ytdlp-h"></small></div>
+              <div id="t-ytdlp"><button class="btn" id="s-ytdlp-check"><svg class="i" data-i="retry"></svg><span data-i18n="s.ytdlp.check"></span></button></div></div>
+            <div class="setting"><div class="lbl"><b>ffmpeg</b><small data-i18n="s.ffmpeg.h"></small></div><div id="t-ffmpeg"></div></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.js"></b><small data-i18n="s.js.h"></small></div><div id="t-deno"></div></div>
+          </div></div>
+        </section>
+
+        <section class="set-tab" data-tab="network">
+          <div class="group"><h4 data-i18n="s.g.network"></h4><div class="card">
+            <div class="setting wrap"><div class="lbl"><b data-i18n="s.proxy"></b><small data-i18n="s.proxy.h"></small></div>
+              <div class="seg" id="s-proxy"><button data-v="system" data-i18n="px.system"></button><button data-v="none" data-i18n="px.none"></button><button data-v="custom" data-i18n="px.custom"></button></div>
+              <input id="s-proxy-url" class="text-in mono" dir="ltr" spellcheck="false" placeholder="127.0.0.1:8080"></div>
+          </div></div>
+        </section>
+
+        <section class="set-tab" data-tab="updates">
+          <div class="group"><h4 data-i18n="s.g.updates"></h4><div class="card">
+            <div class="setting"><div class="lbl"><b data-i18n="s.app"></b><small id="s-app-h"></small></div>
+              <div id="t-app"><button class="btn" id="s-app-check"><svg class="i" data-i="retry"></svg><span data-i18n="s.app.check"></span></button></div></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.app.auto"></b><small data-i18n="s.app.auto.h"></small></div>
+              <span class="switch"><input type="checkbox" id="s-app-auto"><i></i></span></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.report"></b><small data-i18n="s.report.h"></small></div>
+              <button class="btn" id="s-report"><svg class="i" data-i="failed"></svg><span data-i18n="s.report.btn"></span></button></div>
+          </div></div>
+        </section>
+
+        <section class="set-tab" data-tab="backup">
+          <div class="group"><h4 data-i18n="s.g.backup"></h4><div class="card">
+            <div class="setting"><div class="lbl"><b data-i18n="s.export"></b><small data-i18n="s.export.h"></small></div>
+              <button class="btn" id="s-export"><svg class="i" data-i="up"></svg><span data-i18n="s.export.btn"></span></button></div>
+            <div class="setting"><div class="lbl"><b data-i18n="s.import"></b><small data-i18n="s.import.h"></small></div>
+              <button class="btn" id="s-import"><svg class="i" data-i="down"></svg><span data-i18n="s.import.btn"></span></button></div>
+          </div></div>
+        </section>
+      </div>
+    </div>
+    <div class="sheet-foot"><button class="btn-primary sm" data-close data-i18n="s.done"></button></div>
+  </div>
+</div>
+
+<!-- browser extension -->
+<div class="scrim" id="browser">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div><h2 data-i18n="b.title"></h2><p data-i18n="b.sub"></p></div>
+      <button class="icon-btn" data-close><svg class="i" data-i="x"></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="conn" id="conn"><span class="dot"></span><span id="conn-t"></span></div>
+      <div class="group"><h4 data-i18n="b.chrome"></h4><div class="card">
+        <ol class="steps"><li data-i18n-html="b.c1"></li><li data-i18n-html="b.c2"></li><li data-i18n-html="b.c3"></li></ol>
+        <div class="path"><code id="p-chromium" dir="ltr"></code>
+          <button class="btn" data-copy="p-chromium"><svg class="i" data-i="copy"></svg><span data-i18n="b.copy"></span></button>
+          <button class="btn" data-open="p-chromium"><svg class="i" data-i="folder"></svg><span data-i18n="b.open"></span></button></div>
+        <div class="browser-btns">
+          <button class="btn" data-browser="chrome"><svg class="i" data-i="ext"></svg><span data-i18n="b.openchrome"></span></button>
+          <button class="btn" data-browser="edge"><svg class="i" data-i="ext"></svg><span data-i18n="b.openedge"></span></button></div>
+      </div></div>
+      <div class="group"><h4 data-i18n="b.firefox"></h4><div class="card">
+        <ol class="steps"><li data-i18n-html="b.f1"></li><li data-i18n-html="b.f2"></li><li data-i18n-html="b.f3"></li></ol>
+        <div class="path"><code id="p-firefox" dir="ltr"></code>
+          <button class="btn" data-copy="p-firefox"><svg class="i" data-i="copy"></svg><span data-i18n="b.copy"></span></button>
+          <button class="btn" data-open="p-firefox"><svg class="i" data-i="folder"></svg><span data-i18n="b.open"></span></button></div>
+        <div class="note" data-i18n="b.fnote"></div>
+        <div class="browser-btns"><button class="btn" data-browser="firefox"><svg class="i" data-i="ext"></svg><span data-i18n="b.openff"></span></button></div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- delete: pick several downloads -->
+<div class="scrim" id="delete">
+  <div class="sheet del-sheet">
+    <div class="sheet-head">
+      <div class="del-icon"><svg class="i" data-i="trash"></svg></div>
+      <div><h2 data-i18n="d.title"></h2><p data-i18n="d.sub"></p></div>
+      <button class="icon-btn" data-close><svg class="i" data-i="x"></svg></button>
+    </div>
+    <div class="del-bar">
+      <label class="check"><input type="checkbox" id="d-all"><i></i><span data-i18n="d.all"></span></label>
+      <div class="search del-search"><svg class="i" data-i="search"></svg><input id="d-search" data-i18n-ph="d.filter" spellcheck="false"></div>
+      <span class="del-count" id="d-count"></span>
+    </div>
+    <div class="del-list" id="d-list"></div>
+    <div class="sheet-foot del-foot">
+      <label class="toggle del-disk"><span class="switch"><input type="checkbox" id="d-disk"><i></i></span>
+        <span><b data-i18n="d.disk"></b><small id="d-disk-h"></small></span></label>
+      <button class="btn" data-close data-i18n="d.cancel"></button>
+      <button class="btn-danger" id="d-go"></button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+# Builds Boltly for macOS (Apple Silicon + Intel) and Windows, and smoke-tests each build.
+# Every run keeps the files under "Artifacts".
+# Pushing a tag like v1.4.0 also publishes a GitHub Release with the installers and
+# SHA256SUMS.txt — that is what Boltly's self-update downloads (set UPDATE_REPO in version.py).
+name: Build Boltly
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15          # Apple Silicon (arm64)
+            safari: true
+          - runner: macos-15-intel    # Intel (x86_64)
+            safari: false
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build Boltly.app and .dmg
+        run: |
+          chmod +x build_mac.sh
+          ./build_mac.sh
+      - name: Smoke test (opens the app, downloads a file through the extension API, quits)
+        run: python ci_smoke.py "dist/Boltly.app/Contents/MacOS/Boltly"
+      - name: Safari extension
+        if: matrix.safari
+        continue-on-error: true
+        run: |
+          chmod +x build_safari.sh
+          ./build_safari.sh
+          cd dist && ditto -c -k --keepParent "Boltly for Safari.app" "Boltly-${GITHUB_REF_NAME#v}-safari-extension.zip" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boltly-mac-${{ runner.arch }}
+          path: |
+            dist/*.dmg
+            dist/*safari-extension.zip
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build installer
+        shell: pwsh
+        run: ./build.ps1
+      - name: Smoke test
+        run: python ci_smoke.py dist\Boltly\Boltly.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boltly-windows
+          path: |
+            dist/Boltly-Setup-*.exe
+            dist/boltly-firefox-*.xpi
+
+  release:
+    # Windows must have built; the macOS builds are added when they succeed (they are a preview)
+    if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.windows.result == 'success'
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Release notes
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          sed "s/__VERSION__/$V/g" .github/release-notes.md > notes.md
+          awk -v v="## $V" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md >> notes.md
+          cat notes.md
+      - name: Checksums + GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --title "Boltly ${GITHUB_REF_NAME#v}" --notes-file ../notes.md

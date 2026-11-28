@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="">
+    <div>
+      <div class="name">Boltly</div>
+      <div class="status" id="status"><span class="dot"></span><span id="status-text">Checking…</span></div>
+    </div>
+  </header>
+
+  <section id="video" hidden>
+    <div class="label">This page</div>
+    <div class="page-title" id="page-title"></div>
+    <div class="row">
+      <select id="quality">
+        <option>Best</option><option>1080p</option><option>720p</option>
+        <option>480p</option><option>360p</option><option>Audio (MP3)</option>
+      </select>
+      <button id="dl-video" class="primary">Download video</button>
+    </div>
+    <button id="dl-playlist" class="secondary" hidden>Download whole playlist</button>
+  </section>
+
+  <section>
+    <button id="links" class="secondary links-btn">Download links on this page…</button>
+  </section>
+
+  <section id="catch-sec">
+    <label class="switch-row">
+      <span>Catch browser downloads</span>
+      <input type="checkbox" id="catch">
+    </label>
+    <div class="hint">Downloads go to Boltly while it is running. When it's closed, the browser downloads normally.</div>
+  </section>
+
+  <footer>
+    <button id="open" class="link">Open Boltly</button>
+    <span id="msg"></span>
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>
