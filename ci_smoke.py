@@ -91,6 +91,8 @@ def main():
              "the interface to load")
         print(f"interface ready after {time.time() - t0:.1f}s")
         print(open(TRACE).read().strip())
+        if sys.platform == "darwin" and "menu-bar icon shown" not in open(TRACE).read():
+            raise SystemExit("FAIL: no icon in the macOS menu bar")
         assert call("/add", {"url": "http://127.0.0.1:8799/files/smoke.bin", "kind": "file"})
         state = os.path.join(HOME, "state.json")
 

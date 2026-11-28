@@ -956,6 +956,7 @@ class Boltly:
         if not self.window:
             return
         self.visible = True
+        plat.mac_dock(True)           # macOS: Dock icon back while the window is open
         self.window.show()
         self.window.restore()
         h = self.hwnd()
@@ -977,6 +978,7 @@ class Boltly:
             return False
         self.visible = False
         self.window.hide()
+        plat.mac_dock(False)          # macOS: only the menu-bar icon while the window is hidden
         if not self.tray_hint_shown:
             self.tray_hint_shown = True
             self.toast_system(i18n.t("n.tray.mac" if plat.IS_MAC else "n.tray"), i18n.t("n.running"))
@@ -1016,8 +1018,16 @@ class Boltly:
         self.tray = pystray.Icon("Boltly", img, "Boltly", menu)
         if plat.IS_MAC:
             # macOS: the menu-bar icon must live on the main thread and share pywebview's
-            # event loop, so it is attached here and run by webview.start().
-            self.tray.run_detached()
+            # event loop, so it is attached here and run by webview.start(). pystray's default
+            # setup shows the icon from a background thread, where AppKit ignores it (no icon
+            # in the menu bar): show it here instead, on the main thread.
+            self.tray.run_detached(setup=lambda icon: None)
+            self.tray.visible = True
+            try:
+                btn = self.tray._status_item.button()
+                _trace("menu-bar icon " + ("hidden" if btn.isHidden() or btn.image() is None else "shown"))
+            except Exception as e:  # noqa: BLE001
+                _trace(f"menu-bar icon unknown ({e!r})")
         else:
             threading.Thread(target=self.tray.run, daemon=True).start()
 
@@ -1034,12 +1044,16 @@ class Boltly:
         )
 
     def refresh_tray_menu(self):
-        if self.tray:
+        if not self.tray:
+            return
+
+        def do():
             try:
                 self.tray.menu = self._tray_menu()
                 self.tray.update_menu()
             except Exception:  # noqa: BLE001
                 pass
+        plat.mac_main(do) if plat.IS_MAC else do()
 
     def _ytdlp_update_loop(self):
         """Check for a newer yt-dlp a minute after start, then every few hours."""
@@ -1088,11 +1102,16 @@ class Boltly:
                 continue
             running = [t for t in self.mgr.tasks if t.status == RUNNING]
             speed = sum(t.speed for t in running)
-            try:
-                self.tray.title = (i18n.t("tray.tip", n=len(running), speed=fmt_size(speed))
-                                   if running else "Boltly")
-            except Exception:  # noqa: BLE001
-                pass
+            title = i18n.t("tray.tip", n=len(running), speed=fmt_size(speed)) if running else "Boltly"
+            if title == self.tray.title:
+                continue
+
+            def set_title(title=title):
+                try:
+                    self.tray.title = title
+                except Exception:  # noqa: BLE001
+                    pass
+            plat.mac_main(set_title) if plat.IS_MAC else set_title()
 
     def run(self):
         import webview
@@ -1104,6 +1123,8 @@ class Boltly:
         self.window.events.closing += self.on_closing
         if plat.IS_MAC:
             self._install_mac_handlers()
+            if self.start_hidden:
+                plat.mac_dock(False)  # started at login: menu-bar icon only
         self._start_tray()
         threading.Thread(target=self._clipboard_loop, daemon=True).start()
         threading.Thread(target=self._tray_title_loop, daemon=True).start()

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.3
+- macOS: the Boltly icon now shows in the menu bar at the top (it was being set up off the main thread, so macOS ignored it).
+- macOS: when you close the window Boltly leaves the Dock and lives only in the menu bar, like other menu-bar apps; opening the window brings the Dock icon back.
+
 ## 1.5.2
 - macOS: downloads from secure (https) links failed with an SSL error because the app couldn't find a list of trusted certificates. Boltly now brings its own list (certifi) on every system, and still trusts the ones Windows has.
 - TikTok and other sites that only answer real browsers now work: Boltly includes yt-dlp's browser impersonation (curl_cffi).

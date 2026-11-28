@@ -36,6 +36,31 @@ def setup_ssl():
         os.environ.setdefault("CURL_CA_BUNDLE", path)
 
 
+def mac_main(fn):
+    """macOS: run fn on the main thread (AppKit — menu-bar icon, Dock — only works there)."""
+    try:
+        from PyObjCTools import AppHelper
+        AppHelper.callAfter(fn)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def mac_dock(show):
+    """macOS: show the Dock icon while the window is open, hide it while Boltly only lives in
+    the menu bar (like other menu-bar apps)."""
+    if not IS_MAC:
+        return
+
+    def do():
+        import AppKit
+        app = AppKit.NSApplication.sharedApplication()
+        app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular if show
+                                 else AppKit.NSApplicationActivationPolicyAccessory)
+        if show:
+            app.activateIgnoringOtherApps_(True)
+    mac_main(do)
+
+
 def old_app_data_dirs():
     """Where earlier versions kept their data (newest first): Flash DM, then LiteDM."""
     if IS_MAC:
