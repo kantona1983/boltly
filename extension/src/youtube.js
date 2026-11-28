@@ -4,7 +4,6 @@
 // The /playlist page has no player, so there the button floats at the bottom-right.
 (() => {
   const B = globalThis.browser ?? globalThis.chrome;
-  const QUALITIES = ["Best", "1080p", "720p", "480p", "360p", "Audio (MP3)"];
   const BOLT = '<svg viewBox="0 0 24 24"><path fill="#ffd60a" d="M14.4 1.7 6 13.4h5L9 22.3l9.4-12.2h-5.3l3.4-8.4z"/></svg>';
   let host, root, player = null, menuOpen = false, hoverTimer = 0;
 
@@ -51,6 +50,7 @@
         .title { font-size: 12px; color: #8a92a6; padding: 8px 10px 4px; }
         .item { padding: 8px 10px; border-radius: 8px; font-size: 14px; cursor: pointer; }
         .item:hover { background: rgba(91, 108, 255, .28); }
+        .item.strong { font-weight: 700; }
         .sep { height: 1px; background: rgba(255, 255, 255, .08); margin: 6px 4px; }
         .toast { position: absolute; right: 0; top: 44px; white-space: nowrap; background: rgba(22, 25, 34, .96);
                  color: #e7e9ef; padding: 9px 13px; border-radius: 10px; font-size: 13px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
@@ -72,21 +72,22 @@
     sync();
   }
 
+  // A single video: open Boltly's "Choose quality" card (sizes, MP4/WebM/MP3/M4A, subtitles).
+  // In a playlist: a small menu — this video (the card) or the whole playlist.
   function toggleMenu() {
     if (menuOpen) { closeMenu(); return; }
+    if (!hasList()) { choose(); return; }
     const menu = root.getElementById("menu");
     let html = "";
     if (!isPlaylistPage()) {
       html += `<div class="title">This video</div>` +
-        QUALITIES.map((q) => `<div class="item" data-q="${q}" data-pl="0">${q}</div>`).join("");
+        `<div class="item strong" data-choose="1">Choose quality & format…</div>`;
     }
-    if (hasList()) {
-      html += `${html ? '<div class="sep"></div>' : ""}<div class="title">Whole playlist</div>` +
-        ["Best", "720p", "Audio (MP3)"].map((q) => `<div class="item" data-q="${q}" data-pl="1">${q}</div>`).join("");
-    }
+    html += `${html ? '<div class="sep"></div>' : ""}<div class="title">Whole playlist</div>` +
+      ["Best", "720p", "Audio (MP3)"].map((q) => `<div class="item" data-q="${q}" data-pl="1">${q}</div>`).join("");
     menu.innerHTML = html;
     menu.querySelectorAll(".item").forEach((el) =>
-      el.addEventListener("click", () => send(el.dataset.q, el.dataset.pl === "1")));
+      el.addEventListener("click", () => el.dataset.choose ? choose() : send(el.dataset.q, el.dataset.pl === "1")));
     if (player) menu.style.maxHeight = Math.max(120, player.clientHeight - 64) + "px";
     menuOpen = true;
     menu.classList.add("open");
@@ -111,6 +112,15 @@
       .catch(() => null)
       .then((r) => toast(r && r.ok ? (playlist ? "Playlist sent to Boltly ⚡" : "Sent to Boltly ⚡")
                                    : "Boltly is not running"));
+  }
+
+  function choose() {
+    closeMenu();
+    const v = player && player.querySelector("video");
+    if (v && !v.paused) v.pause();               // you're picking a download, not watching
+    B.runtime.sendMessage({ type: "choose", url: location.href })
+      .catch(() => null)
+      .then((r) => toast(r && r.ok ? "Choose the quality in Boltly ⚡" : "Boltly is not running"));
   }
 
   // Visible while the mouse moves over the video (hides 2.5 s after it stops, like YouTube's

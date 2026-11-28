@@ -300,7 +300,7 @@ function updateRow(rec, task) {
   chip.hidden = !ck;
   if (ck) { chip.className = "xchip " + ck; chip.innerHTML = svg(ck === "scheduled" ? "clock" : ck === "ok" ? "shield" : ck === "nosubs" ? "info" : "failed") + t_("chip." + ck);
     if (ck === "nosubs") chip.title = t_("chip.nosubs.h"); }
-  el.draggable = true;
+  el.draggable = !sortBy.key;          // your own order can be changed only when the list isn't sorted
   const m = el.querySelector(".m"); m.textContent = p.meta; m.title = p.meta;
   el.querySelector(".m-speed").textContent = p.speedText ? "· " + [p.speedText, p.etaText].filter(Boolean).join(" · ") : "";
   el.querySelector(".c-size").textContent = p.sizeText;
@@ -313,9 +313,95 @@ function updateRow(rec, task) {
   pb.title = p.primary[1];
 }
 
+/* ---------------- columns: drag the edge to resize, click the name to sort ---------------- */
+const COLS = { size: [92, 64, 220], prog: [190, 110, 460], speed: [104, 72, 220] };   // default, min, max (px)
+let colW = {};
+let sortBy = { key: "", dir: 1 };
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
+};
+function applyCols() {
+  const w = $("list").parentElement;
+  for (const k in COLS) w.style.setProperty(`--w-${k}`, (colW[k] || COLS[k][0]) + "px");
+}
+function sortValue(t, key) {
+  if (key === "name") return (t.title || "").toLowerCase();
+  if (key === "size") return t.size || t.downloaded || 0;
+  if (key === "prog") return t.status === "done" ? 101 : t.size ? t.downloaded / t.size * 100 : 0;
+  if (key === "speed") return t.status === "downloading" ? t.speed || 0 : -1;
+  return 0;
+}
+function sorted(list) {
+  if (!sortBy.key) return list;
+  const k = sortBy.key, d = sortBy.dir;
+  return list.slice().sort((a, b) => {
+    const x = sortValue(a, k), y = sortValue(b, k);
+    return (typeof x === "string" ? x.localeCompare(y, LOCALE()) : x - y) * d;
+  });
+}
+function showSort() {
+  document.querySelectorAll(".list-head [data-sort]").forEach((h) => {
+    const on = h.dataset.sort === sortBy.key;
+    h.classList.toggle("sorted", on);
+    h.dataset.dir = on ? (sortBy.dir > 0 ? "asc" : "desc") : "";
+  });
+}
+function bindCols() {
+  colW = store.get("boltly.cols") || {};
+  const s = store.get("boltly.sort");
+  if (s && s.key) sortBy = s;
+  applyCols(); showSort();
+  const head = document.querySelector(".list-head");
+  head.addEventListener("click", (e) => {
+    if (e.target.closest(".rz")) return;
+    const h = e.target.closest("[data-sort]");
+    if (!h) return;
+    const k = h.dataset.sort;
+    // first click: A→Z / small→big (name) or big→small (numbers); second: the other way; third: your own order
+    const first = k === "name" ? 1 : -1;
+    if (sortBy.key !== k) sortBy = { key: k, dir: first };
+    else if (sortBy.dir === first) sortBy.dir = -first;
+    else sortBy = { key: "", dir: 1 };
+    store.set("boltly.sort", sortBy);
+    showSort(); rows.forEach((r) => { r.sig = ""; }); render();
+  });
+  head.addEventListener("pointerdown", (e) => {
+    const rz = e.target.closest(".rz");
+    if (!rz) return;
+    e.preventDefault();
+    const k = rz.dataset.col, start = e.clientX, w0 = colW[k] || COLS[k][0];
+    const rtl = document.documentElement.dir === "rtl";
+    try { rz.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
+    document.body.classList.add("resizing");
+    const move = (ev) => {
+      // the handle sits on the column's start edge: dragging it away from the column makes it wider
+      const dx = (ev.clientX - start) * (rtl ? 1 : -1);
+      // never squeeze the name below ~220 px: take the room the other visible columns leave
+      const others = Object.keys(COLS).filter((c) => c !== k && head.querySelector(`.h-${c}`).offsetParent)
+        .reduce((s, c) => s + (colW[c] || COLS[c][0]), 0);
+      const room = head.clientWidth - 36 - 72 - 112 - 16 * 5 - 220 - others;
+      colW[k] = Math.round(Math.min(COLS[k][2], room, Math.max(COLS[k][1], w0 + dx)));
+      colW[k] = Math.max(COLS[k][1], colW[k]);
+      applyCols();
+    };
+    const up = () => {
+      rz.removeEventListener("pointermove", move); rz.removeEventListener("pointerup", up);
+      document.body.classList.remove("resizing");
+      store.set("boltly.cols", colW);
+    };
+    rz.addEventListener("pointermove", move); rz.addEventListener("pointerup", up);
+  });
+  head.addEventListener("dblclick", (e) => {
+    const rz = e.target.closest(".rz");
+    if (!rz) return;
+    delete colW[rz.dataset.col]; applyCols(); store.set("boltly.cols", colW);
+  });
+}
+
 function render() {
   const list = $("list");
-  const visible = tasks.filter(matches);
+  const visible = sorted(tasks.filter(matches));
   const ids = new Set(visible.map((t) => t.id));
   for (const [id, rec] of rows) if (!ids.has(id)) { rec.el.remove(); rows.delete(id); }
   let prev = null;
@@ -402,6 +488,7 @@ async function poll() {
     (st.toasts || []).forEach(([kind, key, params]) => toast(t(key, params || {}), kind));
     if (st.clip && document.activeElement !== $("url")) { $("url").value = st.clip; toast(t("toast.clip"), "info"); }
     if (st.open) openSheet(st.open);
+    if (st.choose) { closeSheets(); openChooser(st.choose); }
     handleExtras(st);
   } catch (e) { /* app is shutting down */ }
   setTimeout(poll, document.hidden ? 1500 : 500);
@@ -725,7 +812,7 @@ function bindDrag() {
 }
 
 function bindNewDialogs() {
-  bindChooser(); bindDrag();
+  bindChooser(); bindDrag(); bindCols();
   $("c-opts").addEventListener("click", (e) => {
     const o = e.target.closest("[data-n]"); if (!o) return;
     chN = +o.dataset.n; $("c-opts").querySelectorAll(".v-opt").forEach((x) => x.classList.toggle("on", x === o));

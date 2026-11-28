@@ -377,7 +377,8 @@
   "tab.updates": "Updates & help",
   "tab.backup": "Backup",
   "s.g.browser": "Browser & clipboard",
-  "s.g.speed": "Speed"
+  "s.g.speed": "Speed",
+  "col.sort.h": "Click to sort · drag the line on the edge to make the column wider or narrower"
  },
  "ar": {
   "f.all": "كل التحميلات",
@@ -757,6 +758,7 @@
   "tab.updates": "التحديثات والمساعدة",
   "tab.backup": "النسخ الاحتياطي",
   "s.g.browser": "المتصفح والحافظة",
-  "s.g.speed": "السرعة"
+  "s.g.speed": "السرعة",
+  "col.sort.h": "اضغط للترتيب · اسحب الخط اللي على الطرف علشان تكبّر العمود أو تصغّره"
  }
 }

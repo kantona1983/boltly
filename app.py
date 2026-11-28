@@ -134,11 +134,12 @@ class Api:
         toasts, a.toasts = a.toasts, []
         clip, a.pending_clip = a.pending_clip, ""
         opened, a.pending_open = a.pending_open, ""
+        choose, a.pending_choose = a.pending_choose, ""
         power = None
         if a.power_at:
             power = {"action": a.power_action, "left": max(0, int(a.power_at - time.time()))}
         return {"tasks": out, "speed": speed, "ext": time.time() - a.last_ext_ping < 150,
-                "toasts": toasts, "clip": clip, "open": opened,
+                "toasts": toasts, "clip": clip, "open": opened, "choose": choose,
                 "dups": [dict(token=k, **v["show"]) for k, v in a.dups.items()],
                 "power": power, "hold": a.mgr.hold_scheduled, "limit": LIMITER.rate,
                 "when_done": a.cfg["when_done"], "update": updater.ready(), "disk": self._disk_free()}
@@ -509,6 +510,7 @@ class Boltly:
         self.toasts = []
         self.pending_clip = ""
         self.pending_open = ""
+        self.pending_choose = ""       # YouTube link to open in the "Choose quality" card
         self.boot_used = False
         self.last_ext_ping = 0
         self.visible = False
@@ -858,7 +860,11 @@ class Boltly:
         elif kind == "add":
             self.last_ext_ping = time.time()
             url, k = data["url"], data.get("kind", "auto")
-            if k == "video" or (k == "auto" and is_youtube(url)):
+            if k == "video" and data.get("choose"):
+                # YouTube button: open the "Choose quality" card instead of downloading straight away
+                self.pending_choose = url
+                self.show()
+            elif k == "video" or (k == "auto" and is_youtube(url)):
                 self.request_add({"url": url, "quality": data.get("quality") or None,
                                   "playlist": bool(data.get("playlist")), "kind": "yt",
                                   "title": data.get("title", "")})
@@ -953,7 +959,12 @@ class Boltly:
         if h:
             u = ctypes.windll.user32
             u.ShowWindow(h, 9)          # SW_RESTORE
+            # Windows only lets the app that has the keyboard bring a window to the front; when the
+            # request comes from the browser (YouTube button) a tap of Alt lifts that lock.
+            u.keybd_event(0x12, 0, 0, 0)          # Alt down
             u.SetForegroundWindow(h)
+            u.keybd_event(0x12, 0, 2, 0)          # Alt up
+            u.BringWindowToTop(h)
 
     def on_closing(self):
         if self.quitting:

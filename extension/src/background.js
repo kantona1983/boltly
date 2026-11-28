@@ -178,6 +178,11 @@ B.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     if (msg.type === "status") sendResponse({ alive: await isAlive() });
     else if (msg.type === "video") sendResponse({ ok: await sendVideo(msg.url, msg.quality, msg.playlist, msg.title) });
+    else if (msg.type === "choose") {               // open Boltly's "Choose quality" card for this video
+      const ok = !!(await api("/add", { url: msg.url, kind: "video", choose: true }));
+      if (!ok) notify("Boltly is not running", "Open Boltly and try again.");
+      sendResponse({ ok });
+    }
     else if (msg.type === "show") sendResponse({ ok: !!(await api("/show", {})) });
     else if (msg.type === "openLinks") sendResponse({ ok: await openLinks(msg.tab) });
     else if (msg.type === "getLinks") sendResponse(pageLinks.get(msg.tab) || null);
