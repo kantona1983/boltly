@@ -59,18 +59,26 @@ Boltly (was "LiteDM" before 1.1): a light download manager for Windows and macOS
   from Api.state()["disk"], ext-card). Settings sheet has side tabs (#set-nav, .set-tab, setTab()).
   Paste button calls Api.paste().
 
-## Status (2026-11-28, v1.5.0)
+## Status (2026-11-28, v1.5.3)
+- Public repo: github.com/kantona1983/boltly (UPDATE_REPO set). Releasing = bump `version.py`,
+  add a `## x.y.z` section to CHANGELOG.md (it becomes the release notes), commit, `git tag vX.Y.Z`,
+  push main + tag. CI builds Windows + both Macs, smoke-tests them and publishes the release.
+  `git push` needs the user's browser sign-in: run it with run_in_terminal (visible terminal),
+  not the Bash/PowerShell tools (no prompt there).
 - Windows: built, installed on the user's PC, all tests pass.
-- macOS: code ported but NEVER built or run yet. First job on a Mac:
-  1. `./build_mac.sh`, then `python ci_smoke.py "dist/Boltly.app/Contents/MacOS/Boltly"`.
-  2. Open the app by hand and check: window looks right, menu-bar icon + its menu,
-     closing the window hides it, clicking the Dock icon reopens it, ⌘Q quits,
-     Settings → Start at login, Install buttons (Homebrew), ⌘F / ⌘L shortcuts.
-  3. Untested macOS-only code: `Boltly._install_mac_handlers` (Dock reopen / ⌘Q via
-     pyobjc on pywebview's AppDelegate), `tray.run_detached()` on the main thread,
-     `plat.extension_dir` (copies the extension to ~/Library/Application Support/Boltly).
-- App is ad-hoc signed only: first launch needs right-click → Open (or
-  `xattr -dr com.apple.quarantine "/Applications/Boltly.app"`).
+- macOS: confirmed on the user's real Mac (1.5.3): opens, menu-bar icon shows, TikTok downloads.
+  Fixed on the way: no CA certificates in the bundle (plat.setup_ssl -> certifi via SSL_CERT_FILE;
+  GitHub's Mac runners have them anyway, so CI can't catch that), TikTok needs curl_cffi
+  (requirements: yt-dlp[default,curl-cffi]), pystray showed the menu-bar icon off the main
+  thread (now visible=True on the main thread; AppKit calls go through plat.mac_main), Dock icon
+  hidden while the window is hidden (plat.mac_dock).
+- ci_smoke.py also runs `Boltly --selftest-https` (urllib, yt-dlp, yt-dlp impersonate) and on
+  macOS fails if the trace lacks "menu-bar icon shown".
+- Not tried yet on the Mac: Start at login, Install buttons (Homebrew), ⌘Q from the menu,
+  Safari extension.
+- App is ad-hoc signed only: first launch needs System Settings → Privacy & Security → Open Anyway,
+  or `xattr -dr com.apple.quarantine "/Applications/Boltly.app"`. Windows shows SmartScreen
+  ("More info → Run anyway"). Real fix = paid code-signing (Apple Developer ID + notarization).
 
 ## Gotchas learned the hard way
 - Hidden WebView pages throttle timers and paint no frames: don't wait on
