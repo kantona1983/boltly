@@ -5,14 +5,15 @@
 # Boltly
 
 **A fast, light download manager for Windows — files, YouTube videos and whole playlists.**
-**برنامج تحميل سريع وخفيف لويندوز — ملفات وفيديوهات يوتيوب وقوايم تشغيل كاملة.**
+
+<p dir="rtl"><b>برنامج تحميل سريع وخفيف لويندوز: ملفات وفيديوهات يوتيوب وقوايم تشغيل كاملة.</b></p>
 
 [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-Boltly-6470ff?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/kantona1983/boltly/releases/latest)
 
 [![Release](https://img.shields.io/github/v/release/kantona1983/boltly?label=version&color=6470ff)](https://github.com/kantona1983/boltly/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kantona1983/boltly/total?color=22c55e)](https://github.com/kantona1983/boltly/releases)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)
-![العربية | English](https://img.shields.io/badge/UI-العربية%20%7C%20English-f59e0b)
+![Arabic | English](https://img.shields.io/badge/UI-Arabic%20%7C%20English-f59e0b)
 
 <img src="docs/screenshot-dark.png" alt="Boltly" width="860">
 
