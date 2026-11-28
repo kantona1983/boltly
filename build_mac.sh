@@ -22,7 +22,7 @@ $PY -m PyInstaller --noconfirm --clean --windowed --name "Boltly" \
   --add-data "assets/icon.png:assets" --add-data "ui:ui" \
   --add-data "extension/chromium:extension/chromium" \
   --add-data "extension/firefox:extension/firefox" \
-  --collect-all yt_dlp_ejs --copy-metadata yt-dlp \
+  --collect-all yt_dlp_ejs --copy-metadata yt-dlp --collect-data certifi --hidden-import certifi \
   --exclude-module tkinter --exclude-module customtkinter \
   --exclude-module numpy --exclude-module matplotlib \
   app.py

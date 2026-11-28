@@ -45,6 +45,9 @@ else:
     sys.path.insert(0, BASE)
 
 import plat  # noqa: E402
+
+plat.setup_ssl()      # macOS: trusted certificates for HTTPS (before anything opens a connection)
+
 import ytupdate  # noqa: E402
 
 ytupdate.activate()   # use a newer downloaded yt-dlp if there is one (before anything imports it)
@@ -1153,10 +1156,41 @@ def quit_running():
         time.sleep(0.25)
 
 
+def selftest_https():
+    """`Boltly --selftest-https`: can the built app open HTTPS links (its own downloads and
+    yt-dlp's)? Used by ci_smoke.py; exit code 0 = yes. Writes details to $BOLTLY_SELFTEST_OUT."""
+    import urllib.request
+    lines, ok = [], True
+    def impersonated(u):
+        # TikTok and some other sites need yt-dlp's browser impersonation (curl_cffi)
+        import yt_dlp
+        from yt_dlp.networking import Request
+        from yt_dlp.networking.impersonate import ImpersonateTarget
+        ydl = yt_dlp.YoutubeDL({"quiet": True})
+        return ydl.urlopen(Request(u, extensions={"impersonate": ImpersonateTarget("chrome")})).status
+
+    for name, fn in (("urllib", lambda u: urllib.request.urlopen(u, timeout=20).status),
+                     ("yt-dlp", lambda u: __import__("yt_dlp").YoutubeDL({"quiet": True}).urlopen(u).status),
+                     ("yt-dlp impersonate", impersonated)):
+        try:
+            lines.append(f"{name}: {fn('https://example.com/')}")
+        except Exception as e:  # noqa: BLE001
+            ok = False
+            lines.append(f"{name}: FAILED {e!r}")
+    lines.append("SSL_CERT_FILE=" + os.environ.get("SSL_CERT_FILE", "(not set)"))
+    out = os.environ.get("BOLTLY_SELFTEST_OUT")
+    if out:
+        with open(out, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+    sys.exit(0 if ok else 1)
+
+
 def main():
     if "--quit" in sys.argv:
         quit_running()
         return
+    if "--selftest-https" in sys.argv:
+        selftest_https()
     # Lock/mutex tells us instantly whether it's already running. (Don't probe the port
     # instead: on Windows a refused localhost connection takes ~1.5 s.)
     if not plat.first_instance():

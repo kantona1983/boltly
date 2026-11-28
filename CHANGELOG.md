@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.2
+- macOS: downloads from secure (https) links failed with an SSL error because the app couldn't find a list of trusted certificates. Boltly now brings its own list (certifi) on every system, and still trusts the ones Windows has.
+- TikTok and other sites that only answer real browsers now work: Boltly includes yt-dlp's browser impersonation (curl_cffi).
+- Each build now checks that it can open secure links before it is published.
+
 ## 1.5.1
 - YouTube button: opens Boltly's **Choose quality** card (size of each quality, MP4 / WebM / MP3 / M4A, subtitles) instead of downloading straight away. On a playlist it asks: this video, or the whole playlist.
 - The download list: drag the line between column titles to make a column wider or narrower (double-click it to reset), and click a title to sort by name, size, progress or speed.

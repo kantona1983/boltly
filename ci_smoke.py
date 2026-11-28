@@ -71,6 +71,17 @@ def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 8799), FileServer)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     env = dict(os.environ, LITEDM_HOME=HOME, FLASHDM_TRACE=TRACE)
+    # HTTPS from inside the built app (on macOS it has to bring its own certificate list)
+    os.makedirs(WORK, exist_ok=True)
+    out = os.path.join(WORK, "https.txt")
+    # for the record: what happens without Boltly's certificate fix (doesn't fail the test)
+    subprocess.run([APP, "--selftest-https"], env=dict(env, BOLTLY_SELFTEST_OUT=out, BOLTLY_NO_SSL_FIX="1"), timeout=120)
+    print("without the certificate fix:\n" + (open(out, encoding="utf-8").read() if os.path.exists(out) else "?"))
+    code = subprocess.run([APP, "--selftest-https"], env=dict(env, BOLTLY_SELFTEST_OUT=out), timeout=120).returncode
+    print(open(out, encoding="utf-8").read() if os.path.exists(out) else "(no self-test output)")
+    if code != 0:
+        raise SystemExit("FAIL: the app can't open HTTPS links")
+    print("https ok")
     t0 = time.time()
     proc = subprocess.Popen([APP], env=env)
     ok = False

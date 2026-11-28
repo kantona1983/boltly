@@ -15,6 +15,27 @@ def app_data_dir():
     return os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Boltly")
 
 
+def setup_ssl():
+    """Give HTTPS a list of trusted certificates.
+
+    macOS: the bundled Python looks for an OpenSSL folder that doesn't exist on the user's Mac,
+    so every HTTPS download failed with CERTIFICATE_VERIFY_FAILED. Windows: Python only sees the
+    root certificates Windows has already cached, so some sites failed the same way.
+    SSL_CERT_FILE adds certifi's list; on Windows the Windows store is still loaded as well
+    (ssl.create_default_context loads both), so company / antivirus certificates keep working."""
+    if os.environ.get("SSL_CERT_FILE") or os.environ.get("BOLTLY_NO_SSL_FIX"):
+        return
+    try:
+        import certifi
+        path = certifi.where()
+    except Exception:  # noqa: BLE001
+        return
+    if os.path.isfile(path):
+        os.environ["SSL_CERT_FILE"] = path
+        os.environ.setdefault("REQUESTS_CA_BUNDLE", path)
+        os.environ.setdefault("CURL_CA_BUNDLE", path)
+
+
 def old_app_data_dirs():
     """Where earlier versions kept their data (newest first): Flash DM, then LiteDM."""
     if IS_MAC:
