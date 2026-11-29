@@ -33,7 +33,27 @@ class _Quiet:
         pass
 
 
-def _base_opts():
+def site_supported(url):
+    """True if yt-dlp has an extractor made for this site (not just its generic page reader).
+    yt-dlp knows 1800+ sites: LinkedIn, Vimeo, Facebook, Dailymotion, Twitch, Reddit..."""
+    try:
+        from yt_dlp.extractor import gen_extractor_classes
+        return any(ie.ie_key() != "Generic" and ie.suitable(url) for ie in gen_extractor_classes())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _site_headers(headers):
+    """The browser's cookies for this site, its name and the page (from the extension). With them
+    yt-dlp sees the page the way you do, including videos that need you signed in."""
+    out = {}
+    for k in ("Cookie", "User-Agent", "Referer"):
+        if (headers or {}).get(k):
+            out[k] = headers[k]
+    return out
+
+
+def _base_opts(headers=None):
     from engine import proxy_for_ytdlp
     runtimes = find_js_runtimes()
     opts = {
@@ -55,7 +75,21 @@ def _base_opts():
     proxy = proxy_for_ytdlp()
     if proxy is not None:
         opts["proxy"] = proxy
+    h = _site_headers(headers)
+    if h:
+        # yt-dlp keeps a Cookie header to the site of the link (not sent to other sites)
+        opts["http_headers"] = h
     return opts
+
+
+def friendly_error(e):
+    """(error_code, message) for the usual yt-dlp failures on non-YouTube sites."""
+    s = str(e)
+    if re.search(r"Unsupported URL|No video formats found|no video|There's no video", s, re.I):
+        return "novideo", s
+    if re.search(r"log ?in|logged[- ]?in|sign ?in|cookies|authenticat|private|members only|registered users", s, re.I):
+        return "login", s
+    return "", s
 
 
 def preload():
@@ -146,9 +180,9 @@ def _size(f, duration):
     return int(tbr * 1000 / 8 * duration) if tbr and duration else 0
 
 
-def video_info(url):
+def video_info(url, headers=None):
     """Everything the "Choose quality" dialog shows: sizes per quality/type and subtitles."""
-    opts = _base_opts()
+    opts = _base_opts(headers)
     opts.update({"noplaylist": True, "skip_download": True})
     import yt_dlp
     with yt_dlp.YoutubeDL(opts) as ydl:
@@ -243,7 +277,7 @@ def download_video(mgr, t):
             t.downloaded, t.size = state["done"], state["size"]
             t.speed = 0
 
-    opts = _base_opts()
+    opts = _base_opts(t.headers)
     has_ffmpeg = "ffmpeg_location" in opts
     fmt, audio = build_format(t.quality, t.container, has_ffmpeg)
     from engine import LIMITER, RUNNING
@@ -266,6 +300,9 @@ def download_video(mgr, t):
         # YouTube often refuses subtitles (HTTP 429 for auto-translated ones). That must not
         # cost you the video: download it without them, then try the subtitles once more.
         if not (want_subs and "subtitle" in str(e).lower()) or t.stop_event.is_set():
+            code, _ = friendly_error(e)
+            if code:
+                t.error_code = code      # "novideo" / "login": the list explains what to do
             raise
         info = _run(yt_dlp, _with_post(base, t, audio, has_ffmpeg, subs=False), t, state)
         if t.stop_event.is_set():

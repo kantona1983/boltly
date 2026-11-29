@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+- **Videos from almost any site** (LinkedIn, Vimeo, Reddit, Twitch, TED, Dailymotion... 1800+ sites through yt-dlp). A link pasted in Boltly that belongs to one of those sites is downloaded as a video, not as a web page.
+- The **Download** button now shows on videos on every website (not only Facebook, Instagram, TikTok and X) and opens the **Choose quality** card. On LinkedIn it finds the post the video belongs to.
+- Videos that need you signed in work from the browser: the extension passes that site's sign-in (only that site's) to Boltly. It stays on your computer and is dropped when the download ends.
+- Right-click → **Download video on this page with Boltly** opens the Choose quality card too.
+- Clear messages when a page has no video, or when a video needs you signed in.
+
 ## 1.5.3
 - macOS: the Boltly icon now shows in the menu bar at the top (it was being set up off the main thread, so macOS ignored it).
 - macOS: when you close the window Boltly leaves the Dock and lives only in the menu bar, like other menu-bar apps; opening the window brings the Dock icon back.

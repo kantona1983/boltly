@@ -12,14 +12,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "extension", "src")
 OUT = os.path.join(HERE, "extension")
 
-SOCIAL = ["*://*.facebook.com/*", "*://*.instagram.com/*", "*://*.tiktok.com/*",
-          "*://*.x.com/*", "*://*.twitter.com/*"]
+YOUTUBE = ["*://*.youtube.com/*", "*://youtu.be/*"]
 
 BASE = {
     "manifest_version": 3,
     "name": "Boltly",
     "version": VERSION,
-    "description": "Send downloads, YouTube videos and playlists to Boltly.",
+    "description": "Send downloads and videos from YouTube and other sites to Boltly.",
     "permissions": ["downloads", "contextMenus", "cookies", "storage", "notifications",
                     "alarms", "tabs", "scripting"],
     "host_permissions": ["<all_urls>"],
@@ -28,7 +27,9 @@ BASE = {
     "icons": {str(n): f"icons/icon{n}.png" for n in (16, 32, 48, 128)},
     "content_scripts": [
         {"matches": ["*://*.youtube.com/*"], "js": ["youtube.js"], "run_at": "document_idle"},
-        {"matches": SOCIAL, "js": ["social.js"], "run_at": "document_idle"},
+        # the video button on every other site, also inside embedded players (Vimeo, ...)
+        {"matches": ["http://*/*", "https://*/*"], "exclude_matches": YOUTUBE, "js": ["social.js"],
+         "run_at": "document_idle", "all_frames": True},
     ],
 }
 

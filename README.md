@@ -28,7 +28,8 @@
 - **Fast** — up to 16 connections per file, with smart splitting: when a connection finishes it takes over half of the biggest part still downloading.
 - **Never lose a download** — resumes after closing the app, a lost connection or a restart.
 - **YouTube** — any quality (see the size of each one first), MP4 / WebM / MP3 / M4A, subtitles, cover picture, whole playlists and channels.
-- **Browser extension** for Chrome, Edge and Firefox — catches downloads, adds a download button on YouTube, Facebook, Instagram, TikTok and X, and can grab every link on a page.
+- **Videos from 1800+ other sites** — LinkedIn, Facebook, Instagram, TikTok, X, Vimeo, Reddit, Twitch, TED and many more. Videos that need you signed in work from the browser button.
+- **Browser extension** for Chrome, Edge and Firefox — catches downloads, adds a download button on videos on every site, and can grab every link on a page.
 - **Schedule** — a queue that runs only at the hours you pick, a different speed limit during the day, and sleep or shut down when everything is done.
 - **Organised** — downloads by status and type, sorted into folders, duplicate warning, expired-link refresh, MD5 / SHA-1 / SHA-256 checks.
 - **Lives next to the clock** (Windows) or **in the menu bar** (Mac) and keeps downloading in the background; starts with your computer if you want.
@@ -75,7 +76,8 @@
 - **سريع:** لحد 16 اتصال للملف، وتقسيم ذكي زي IDM: لما اتصال يخلص الجزء بتاعه، بياخد نص أكبر جزء لسه بيتحمّل.
 - **مفيش تحميل بيضيع:** بيكمل لو قفلت البرنامج أو النت قطع أو الجهاز طفى.
 - **يوتيوب:** أي جودة وتشوف حجمها قبل ما تحمّل، وMP4 أو WebM أو MP3 أو M4A، والترجمة، وصورة الغلاف، وقوايم التشغيل والقنوات كاملة.
-- **إضافة للمتصفح** (Chrome وEdge وFirefox): بتاخد التحميلات من المتصفح، وبتحط زرار تحميل على يوتيوب وفيسبوك وإنستجرام وتيك توك وX، وتقدر تحمّل كل روابط الصفحة.
+- **فيديوهات من أكتر من 1800 موقع تاني:** لينكدإن وفيسبوك وإنستجرام وتيك توك وX وVimeo وReddit وTwitch وTED وغيرهم. والفيديوهات اللي محتاجة تسجيل دخول بتشتغل من الزرار اللي في المتصفح.
+- **إضافة للمتصفح** (Chrome وEdge وFirefox): بتاخد التحميلات من المتصفح، وبتحط زرار تحميل على الفيديوهات في أي موقع، وتقدر تحمّل كل روابط الصفحة.
 - **جدولة:** طابور بيشتغل في الساعات اللي تحددها، وحد سرعة مختلف في وقت معين، والجهاز ينام أو يقفل لما كل حاجة تخلص.
 - **منظم:** التحميلات متقسمة حسب الحالة والنوع، وفولدرات حسب نوع الملف، وتنبيه لو الملف اتحمل قبل كده، وتجديد الروابط اللي صلاحيتها خلصت، والتأكد من سلامة الملف ببصمة MD5 أو SHA-1 أو SHA-256.
 - **بيستخبى جنب الساعة** في ويندوز أو **في الشريط اللي فوق** في الماك، ويكمل التحميل وهو مستخبي، وممكن يشتغل مع الجهاز.
@@ -114,6 +116,7 @@
 Boltly runs on your computer only. It has no account, no ads and sends no usage data;
 the only thing it asks the internet for on its own is whether a newer Boltly or yt-dlp is out (from GitHub).
 The browser extension talks only to the app on your own computer (`127.0.0.1`), and websites can't reach it.
+When you click Download on a video, the extension hands Boltly that one site's cookies so it can see the video the way you do; they never leave your computer and are dropped when the download ends.
 "Report a problem" files never include cookies or the private parts of links.
 
 ## Build from source

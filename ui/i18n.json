@@ -378,7 +378,9 @@
   "tab.backup": "Backup",
   "s.g.browser": "Browser & clipboard",
   "s.g.speed": "Speed",
-  "col.sort.h": "Click to sort · drag the line on the edge to make the column wider or narrower"
+  "col.sort.h": "Click to sort · drag the line on the edge to make the column wider or narrower",
+  "m.novideo": "No video found on this page. Open the post itself and use the Download button on the video.",
+  "m.login": "This video needs you signed in: open it in your browser and use the Download button on the video."
  },
  "ar": {
   "f.all": "كل التحميلات",
@@ -759,6 +761,8 @@
   "tab.backup": "النسخ الاحتياطي",
   "s.g.browser": "المتصفح والحافظة",
   "s.g.speed": "السرعة",
-  "col.sort.h": "اضغط للترتيب · اسحب الخط اللي على الطرف علشان تكبّر العمود أو تصغّره"
+  "col.sort.h": "اضغط للترتيب · اسحب الخط اللي على الطرف علشان تكبّر العمود أو تصغّره",
+  "m.novideo": "مفيش فيديو في الصفحة دي. افتح البوست نفسه واستخدم زرار Download اللي على الفيديو.",
+  "m.login": "الفيديو ده محتاج تسجيل دخول: افتحه في المتصفح واستخدم زرار Download اللي على الفيديو."
  }
 }

@@ -229,7 +229,8 @@ function rowParts(task) {
   let meta = "";
   const of = () => t_("of", { a: fmtSize(t.downloaded), b: fmtSize(t.size) });
   if (t.status === "done") meta = [fmtSize(t.size || t.downloaded), fmtWhen(t.finished)].filter(Boolean).join(" · ");
-  else if (t.status === "error") meta = t.code === "expired" ? t_("m.expired") : (t.error || t_("m.failed"));
+  else if (t.status === "error") meta = t.code === "expired" ? t_("m.expired") : t.code === "novideo" ? t_("m.novideo")
+    : t.code === "login" ? t_("m.login") : (t.error || t_("m.failed"));
   else if (t.status === "paused") meta = t.size ? of() : t_("m.paused");
   else if (t.status === "queued") meta = t.size ? of() : t_("m.queue");
   else if (!t.size && !t.downloaded) meta = t.kind === "yt" ? t_("m.info") : t_("m.connecting");

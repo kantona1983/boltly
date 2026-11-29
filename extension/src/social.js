@@ -1,15 +1,27 @@
-// "Download" button on videos on Facebook, Instagram, TikTok and X (Twitter).
-// It appears in the top corner of the video you point at and sends that post's link to
-// Boltly (yt-dlp needs the post link, not the feed page).
+// "Download" button on videos on every site (YouTube has its own, youtube.js).
+// It appears in the top corner of the video you point at and opens Boltly's "Choose quality"
+// card for that video. On feeds (Facebook, Instagram, TikTok, X, LinkedIn...) it finds the
+// link of the post the video belongs to: yt-dlp needs the post, not the feed page.
 (() => {
+  if (/(^|\.)youtube\.com$|(^|\.)youtu\.be$/.test(location.hostname)) return;
   const B = globalThis.browser ?? globalThis.chrome;
   const BOLT = '<svg viewBox="0 0 24 24"><path fill="#ffd60a" d="M14.4 1.7 6 13.4h5L9 22.3l9.4-12.2h-5.3l3.4-8.4z"/></svg>';
-  const QUALITIES = ["Best", "720p", "480p", "Audio (MP3)"];
-  // links that point at a single post with a video, on any of the sites
-  const POST = /\/(status\/\d+|p\/[\w-]+|reels?\/[\w-]+|video\/\d+|videos\/[\w.-]+|watch\/?\?v=\d+|share\/[rv]\/[\w-]+)/i;
-  let host, root, current = null, menuOpen = false, hideTimer = 0;
+  // links that point at a single post with a video, on the big sites
+  const POST = /\/(status\/\d+|p\/[\w-]+|reels?\/[\w-]+|video\/\d+|videos\/[\w.-]+|watch\/?\?v=\d+|share\/[rv]\/[\w-]+|posts\/[^/?#]+-\d+-\w{4}|feed\/update\/urn:li:activity:\d+)/i;
+  let host, root, current = null, hideTimer = 0;
+
+  // LinkedIn: each post in the feed carries its id (data-urn="urn:li:activity:123...")
+  function linkedinPost(video) {
+    if (!/(^|\.)linkedin\.com$/.test(location.hostname)) return "";
+    const box = video.closest("[data-urn*='urn:li:activity:'], [data-id*='urn:li:activity:']");
+    const urn = (box && (box.getAttribute("data-urn") || box.getAttribute("data-id"))) || "";
+    const m = urn.match(/urn:li:activity:\d+/);
+    return m ? `https://www.linkedin.com/feed/update/${m[0]}/` : "";
+  }
 
   function postUrl(video) {
+    const li = linkedinPost(video);
+    if (li) return li;
     if (POST.test(location.pathname + location.search) && !/\/(home|explore|foryou|following)\b/.test(location.pathname)) {
       // a single post page (but on feeds the address bar shows the feed)
       const box = video.closest("article, [role='article'], [data-e2e*='item']");
@@ -49,21 +61,11 @@
                backdrop-filter: blur(8px); box-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
         .btn:hover { background: linear-gradient(135deg, #4f7cff, #8b5cf6); }
         .btn svg { width: 16px; height: 16px; }
-        .menu { position: absolute; right: 0; top: 38px; min-width: 180px; background: rgba(22, 25, 34, .97); color: #e7e9ef;
-                border-radius: 12px; padding: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); display: none; }
-        .menu.open { display: block; }
-        .item { padding: 8px 10px; border-radius: 8px; font-size: 13.5px; cursor: pointer; }
-        .item:hover { background: rgba(91, 108, 255, .28); }
         .toast { position: absolute; right: 0; top: 38px; white-space: nowrap; background: rgba(22, 25, 34, .97); color: #e7e9ef;
                  padding: 8px 12px; border-radius: 10px; font-size: 13px; }
       </style>
-      <button class="btn" id="btn" title="Download with Boltly">${BOLT}Download</button>
-      <div class="menu" id="menu">${QUALITIES.map((q) => `<div class="item" data-q="${q}">${q}</div>`).join("")}</div>`;
-    root.getElementById("btn").addEventListener("click", () => {
-      menuOpen = !menuOpen;
-      root.getElementById("menu").classList.toggle("open", menuOpen);
-    });
-    root.querySelectorAll(".item").forEach((el) => el.addEventListener("click", () => send(el.dataset.q)));
+      <button class="btn" id="btn" title="Download with Boltly">${BOLT}Download</button>`;
+    root.getElementById("btn").addEventListener("click", send);
     for (const ev of ["click", "mousedown", "mouseup", "pointerdown", "pointerup", "dblclick", "contextmenu"])
       host.addEventListener(ev, (e) => e.stopPropagation());
     host.addEventListener("mouseenter", () => clearTimeout(hideTimer));
@@ -74,7 +76,7 @@
   function place() {
     if (!current || !current.isConnected) { hide(); return; }
     const r = current.getBoundingClientRect();
-    if (r.width < 120 || r.height < 90 || r.bottom < 0 || r.top > innerHeight) { hide(); return; }
+    if (r.width < 200 || r.height < 112 || r.bottom < 0 || r.top > innerHeight) { hide(); return; }
     host.style.top = Math.max(8, r.top + 10) + "px";
     host.style.left = "auto";
     host.style.right = Math.max(8, innerWidth - r.right + 10) + "px";
@@ -83,11 +85,11 @@
   function show(video) {
     if (!host) build();
     clearTimeout(hideTimer);
-    if (current !== video) { current = video; menuOpen = false; root.getElementById("menu").classList.remove("open"); }
+    current = video;
     place();
     host.classList.add("show");
   }
-  function hide() { if (host && !menuOpen) host.classList.remove("show"); }
+  function hide() { if (host && !root.querySelector(".toast")) host.classList.remove("show"); }
   function scheduleHide() { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 1200); }
 
   function toast(text) {
@@ -99,13 +101,13 @@
     setTimeout(() => { t.remove(); scheduleHide(); }, 2600);
   }
 
-  function send(quality) {
-    menuOpen = false;
-    root.getElementById("menu").classList.remove("open");
+  function send() {
+    if (!current) return;
     const url = postUrl(current);
-    B.runtime.sendMessage({ type: "video", url, quality, playlist: false, title: "" })
+    if (!current.paused) current.pause();          // you're picking a download, not watching
+    B.runtime.sendMessage({ type: "choose", url })
       .catch(() => null)
-      .then((r) => toast(r && r.ok ? "Sent to Boltly ⚡" : "Boltly is not running"));
+      .then((r) => toast(r && r.ok ? "Choose the quality in Boltly ⚡" : "Boltly is not running"));
   }
 
   // Find the video under the mouse (sites put layers over videos, so test boxes, not targets).
@@ -118,7 +120,9 @@
     let hit = null;
     for (const v of document.querySelectorAll("video")) {
       const r = v.getBoundingClientRect();
-      if (r.width >= 120 && r.height >= 90 && e.clientX >= r.left && e.clientX <= r.right &&
+      // big enough to be a real video (not a little animated icon or a muted background loop)
+      if (v.loop && v.muted && !v.controls && r.width > innerWidth * 0.9) continue;
+      if (r.width >= 200 && r.height >= 112 && e.clientX >= r.left && e.clientX <= r.right &&
           e.clientY >= r.top && e.clientY <= r.bottom) { hit = v; break; }
     }
     if (hit) show(hit); else if (current) scheduleHide();

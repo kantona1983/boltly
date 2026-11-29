@@ -210,11 +210,14 @@ class Api:
 
     def add(self, url, quality=None, playlist=True, opts=None):
         o = dict(opts or {})
+        if "container" in o:                      # from the "Choose quality" card: it's a video
+            o["kind"] = "yt"
+            o["headers"] = self._app.choose_headers.pop(url, None) or {}
         return self._app.request_add({"url": url, "quality": quality, "playlist": bool(playlist), **o})
 
     def video_info(self, url):
         try:
-            return {"ok": True, **ytdl.video_info(url)}
+            return {"ok": True, **ytdl.video_info(url, self._app.choose_headers.get(url))}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "msg": str(e)[:300]}
 
@@ -513,7 +516,8 @@ class Boltly:
         self.toasts = []
         self.pending_clip = ""
         self.pending_open = ""
-        self.pending_choose = ""       # YouTube link to open in the "Choose quality" card
+        self.pending_choose = ""       # video link to open in the "Choose quality" card
+        self.choose_headers = {}       # that link -> its site's cookies / browser name (from the extension)
         self.boot_used = False
         self.last_ext_ping = 0
         self.visible = False
@@ -863,17 +867,20 @@ class Boltly:
         elif kind == "add":
             self.last_ext_ping = time.time()
             url, k = data["url"], data.get("kind", "auto")
+            # the browser's cookies for that site (only that site), its name and the page:
+            # lets yt-dlp see videos that need you signed in (LinkedIn, Facebook...)
+            headers = {h: data[k2] for h, k2 in (("Cookie", "cookies"), ("Referer", "referrer"),
+                                                 ("User-Agent", "user_agent")) if data.get(k2)}
             if k == "video" and data.get("choose"):
-                # YouTube button: open the "Choose quality" card instead of downloading straight away
+                # Download button on a video: open the "Choose quality" card instead of downloading
+                self.choose_headers = {url: headers}   # only the card on screen (kept in memory only)
                 self.pending_choose = url
                 self.show()
             elif k == "video" or (k == "auto" and is_youtube(url)):
                 self.request_add({"url": url, "quality": data.get("quality") or None,
                                   "playlist": bool(data.get("playlist")), "kind": "yt",
-                                  "title": data.get("title", "")})
+                                  "title": data.get("title", ""), "headers": headers})
             else:
-                headers = {h: data[k2] for h, k2 in (("Cookie", "cookies"), ("Referer", "referrer"),
-                                                     ("User-Agent", "user_agent")) if data.get(k2)}
                 name = os.path.basename(data.get("filename") or "").strip()
                 if self._match_refresh(url, headers, name):
                     return

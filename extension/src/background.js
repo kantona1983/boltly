@@ -66,11 +66,26 @@ async function sendFile(url, { referrer = "", filename = "" } = {}) {
   return !!ok;
 }
 
+// Videos on other sites (LinkedIn, Facebook, Vimeo...) often only play when you're signed in:
+// hand Boltly this site's cookies (only this site's) and the browser's name, so yt-dlp sees the
+// page the way you do. Boltly keeps them on this computer and drops them when the download ends.
+async function siteAuth(url) {
+  if (isYouTube(url)) return {};
+  return { cookies: await cookieHeader(url), user_agent: navigator.userAgent, referrer: url };
+}
+
 async function sendVideo(url, quality, playlist = false, title = "") {
   if (!quality) quality = (await getSettings()).quality;
-  const ok = await api("/add", { url, kind: "video", quality, playlist, title });
+  const ok = await api("/add", { url, kind: "video", quality, playlist, title, ...(await siteAuth(url)) });
   if (!ok) notify("Boltly is not running", "Open Boltly and try again.");
   return !!ok;
+}
+
+// Open Boltly's "Choose quality" card for the video on this page (sizes, MP4/WebM/MP3, subtitles).
+async function chooseVideo(url) {
+  const ok = !!(await api("/add", { url, kind: "video", choose: true, ...(await siteAuth(url)) }));
+  if (!ok) notify("Boltly is not running", "Open Boltly and try again.");
+  return ok;
 }
 
 const isYouTube = (url) => /^https?:\/\/([a-z0-9-]+\.)?(youtube\.com|youtu\.be)\//i.test(url || "");
@@ -121,12 +136,13 @@ B.contextMenus.onClicked.addListener(async (info, tab) => {
     else await sendFile(url, { referrer: ref });
   } else if (info.menuItemId === "ldm-media") {
     const url = info.srcUrl;
-    if (url && /^https?:/.test(url)) await sendFile(url, { referrer: ref });
-    else await sendVideo(ref);               // blob: video (e.g. streaming) -> let yt-dlp handle the page
+    if (url && /^https?:/.test(url)) await sendFile(url, { referrer: ref });   // a real file (.mp4 ...)
+    else await chooseVideo(ref);             // blob: stream (most sites): yt-dlp reads the page
   } else if (info.menuItemId === "ldm-links") {
     await openLinks(tab);
   } else if (info.menuItemId === "ldm-page-video") {
-    await sendVideo(ref, null, isYouTube(ref) && hasList(ref), tab?.title || "");
+    if (isYouTube(ref) && hasList(ref)) await sendVideo(ref, null, true, tab?.title || "");
+    else await chooseVideo(ref);
   }
 });
 
@@ -178,11 +194,7 @@ B.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     if (msg.type === "status") sendResponse({ alive: await isAlive() });
     else if (msg.type === "video") sendResponse({ ok: await sendVideo(msg.url, msg.quality, msg.playlist, msg.title) });
-    else if (msg.type === "choose") {               // open Boltly's "Choose quality" card for this video
-      const ok = !!(await api("/add", { url: msg.url, kind: "video", choose: true }));
-      if (!ok) notify("Boltly is not running", "Open Boltly and try again.");
-      sendResponse({ ok });
-    }
+    else if (msg.type === "choose") sendResponse({ ok: await chooseVideo(msg.url) });
     else if (msg.type === "show") sendResponse({ ok: !!(await api("/show", {})) });
     else if (msg.type === "openLinks") sendResponse({ ok: await openLinks(msg.tab) });
     else if (msg.type === "getLinks") sendResponse(pageLinks.get(msg.tab) || null);

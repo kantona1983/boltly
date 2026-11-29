@@ -269,7 +269,9 @@ class Manager:
     # ---------- public API ----------
     def add(self, url, dest_dir=None, quality="Best", title="", kind=None, headers=None,
             name_hint="", **extra):
-        kind = kind or ("yt" if is_youtube(url) else "http")
+        # "auto": a link typed or pasted in Boltly. When it starts, a page of a site yt-dlp knows
+        # (LinkedIn, Vimeo...) becomes a video; anything else is downloaded as a file.
+        kind = kind or ("yt" if is_youtube(url) else "auto")
         t = Task(url=url, dest_dir=dest_dir or DEFAULT_DIR, quality=quality,
                  title=title or name_hint or url, kind=kind, headers=headers or {},
                  name_hint=name_hint, **extra)
@@ -346,6 +348,8 @@ class Manager:
     def resume(self, t):
         if t.status in (PAUSED, ERROR):
             t.error = ""
+            if t.error_code in ("novideo", "login"):
+                t.error_code = ""
             t.status = QUEUED
 
     def remove(self, t, delete_file=False):
@@ -551,8 +555,23 @@ def _probe(t):
 
 def _run_http(mgr, t):
     os.makedirs(t.dest_dir, exist_ok=True)
+    if t.kind == "auto":
+        from ytdl import site_supported
+        t.kind = "yt" if site_supported(t.url) else "http"
+        if t.kind == "yt":
+            return _run_yt(mgr, t)
     if not t.filename:
-        size, resumable, name, ctype = _probe(t)
+        try:
+            size, resumable, name, ctype = _probe(t)
+        except (urllib.error.HTTPError, LinkExpired) as e:
+            # Some sites refuse anything that isn't a browser (LinkedIn answers 999, others 403).
+            # If the link is a page rather than a file, yt-dlp may still find the video on it.
+            code = getattr(e, "code", None) or getattr(e.__cause__, "code", None)
+            page = not os.path.splitext(urllib.parse.urlparse(t.url).path)[1]
+            if code in (403, 999) and page and not t.headers.get("Cookie"):
+                t.kind = "yt"
+                return _run_yt(mgr, t)
+            raise
         if "text/html" in ctype and not os.path.splitext(name)[1]:
             # Looks like a web page, not a file: let yt-dlp try (Facebook, Vimeo, ...)
             t.kind = "yt"
