@@ -62,7 +62,16 @@ def main():
             for fn in files:
                 p = os.path.join(root, fn)
                 z.write(p, os.path.relpath(p, ff))
-    print("extension built:", os.path.join(OUT, "chromium"), ff, xpi)
+    # Chrome / Edge / Brave: a zip with one "boltly-extension" folder inside. Unzip it, then
+    # chrome://extensions -> Developer mode -> Load unpacked -> that folder.
+    cr = os.path.join(OUT, "chromium")
+    czip = os.path.join(HERE, "dist", f"boltly-chrome-extension-{VERSION}.zip")
+    with zipfile.ZipFile(czip, "w", zipfile.ZIP_DEFLATED) as z:
+        for root, _, files in os.walk(cr):
+            for fn in files:
+                p = os.path.join(root, fn)
+                z.write(p, os.path.join("boltly-extension", os.path.relpath(p, cr)))
+    print("extension built:", cr, ff, xpi, czip)
 
 
 if __name__ == "__main__":

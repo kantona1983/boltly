@@ -67,6 +67,7 @@ jobs:
           path: |
             dist/Boltly-Setup-*.exe
             dist/boltly-firefox-*.xpi
+            dist/boltly-chrome-extension-*.zip
 
   release:
     # Windows must have built; the macOS builds are added when they succeed
