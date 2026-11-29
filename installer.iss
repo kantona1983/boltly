@@ -1,9 +1,13 @@
-; Boltly installer (Inno Setup 6). Built by build.ps1.
+; Boltly installer (Inno Setup 6.7+). Built by build.ps1.
 ; Same AppId as the old "LiteDM" and "Flash DM" builds, so installing Boltly upgrades them in place.
+; Looks: Windows 11 style that follows the system's light / dark mode, Boltly's own pictures
+; (assets/installer, made by assets/make_installer_images.py), English or Arabic picked from
+; the Windows language.
 #define AppVersion GetEnv("LITEDM_VERSION")
 #if AppVersion == ""
-  #define AppVersion "1.5.0"
+  #define AppVersion "1.6.2"
 #endif
+#define AppURL "https://github.com/kantona1983/boltly"
 
 [Setup]
 AppId={{7C1B5E1E-4D7B-4E43-9E7B-1D2A6F0C5A11}
@@ -11,12 +15,27 @@ AppName=Boltly
 AppVersion={#AppVersion}
 AppVerName=Boltly {#AppVersion}
 AppPublisher=Boltly
+AppPublisherURL={#AppURL}
+AppSupportURL={#AppURL}/issues
+AppUpdatesURL={#AppURL}/releases/latest
+AppCopyright=© 2026 Boltly
+AppComments=Fast download manager: files, YouTube and 1800+ video sites
+; the details shown in the file's Properties and in Windows "Installed apps"
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName=Boltly
+VersionInfoProductVersion={#AppVersion}
+VersionInfoDescription=Boltly Setup
+VersionInfoCompany=Boltly
+VersionInfoCopyright=© 2026 Boltly
 DefaultDirName={localappdata}\Programs\Boltly
 ; older names lived in ...\Programs\LiteDM and ...\Programs\Flash DM: move to the new folder
 UsePreviousAppDir=no
+; updating over the old version is the normal case: don't ask "the folder exists, install anyway?"
+DirExistsWarning=no
 DefaultGroupName=Boltly
 UsePreviousGroup=no
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
 PrivilegesRequired=lowest
 OutputDir=dist
 OutputBaseFilename=Boltly-Setup-{#AppVersion}
@@ -25,15 +44,46 @@ UninstallDisplayIcon={app}\Boltly.exe
 UninstallDisplayName=Boltly
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern
+WizardStyle=modern dynamic windows11
+WizardImageFile=assets\installer\side-100.png,assets\installer\side-125.png,assets\installer\side-150.png,assets\installer\side-175.png,assets\installer\side-200.png,assets\installer\side-250.png
+WizardSmallImageFile=assets\installer\small-100.png,assets\installer\small-125.png,assets\installer\small-150.png,assets\installer\small-175.png,assets\installer\small-200.png,assets\installer\small-250.png
+; English or Arabic, from the Windows display language, without asking
+ShowLanguageDialog=no
+LanguageDetectionMethod=uilanguage
 ; a running copy is asked to quit by [Code] below (it hides to the tray on a normal close,
 ; so Windows' "close applications" can't stop it)
 CloseApplications=no
+ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"
+
+[CustomMessages]
+en.Shortcuts=Shortcuts:
+ar.Shortcuts=الاختصارات:
+en.Startup=Startup:
+ar.Startup=التشغيل:
+en.DesktopIcon=Create a desktop shortcut
+ar.DesktopIcon=عمل اختصار على سطح المكتب
+en.AutoStart=Start Boltly with Windows (resumes downloads automatically)
+ar.AutoStart=تشغيل Boltly مع ويندوز (يكمّل التحميلات لوحده)
+en.LaunchApp=Open Boltly and set up the browser extension
+ar.LaunchApp=افتح Boltly وجهّز إضافة المتصفح
+en.UninstallApp=Uninstall Boltly
+ar.UninstallApp=إزالة Boltly
+en.StillRunning=Boltly is still running. Right-click its icon next to the clock, choose Quit, then run Setup again.
+ar.StillRunning=Boltly لسه شغال. دوس كليك يمين على أيقونته جنب الساعة واختار خروج، وبعدين شغّل التسطيب تاني.
+en.QuitFirst=Please quit Boltly (right-click its icon next to the clock) and try again.
+ar.QuitFirst=من فضلك اقفل Boltly (كليك يمين على أيقونته جنب الساعة) وحاول تاني.
+en.DeleteData=Also delete your Boltly settings and download list?%n%nYour downloaded files are not touched either way.
+ar.DeleteData=تمسح كمان إعدادات Boltly وقائمة التحميلات؟%n%nالملفات اللي نزّلتها مش هتتمسح في الحالتين.
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
-Name: "autostart"; Description: "Start Boltly with Windows (resumes downloads automatically)"; GroupDescription: "Startup:"
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:Shortcuts}"
+Name: "autostart"; Description: "{cm:AutoStart}"; GroupDescription: "{cm:Startup}"
 
 [Files]
 Source: "dist\Boltly\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -48,15 +98,15 @@ Type: files; Name: "{userdesktop}\Flash DM.lnk"
 Type: filesandordirs; Name: "{userprograms}\Flash DM"
 
 [Icons]
-Name: "{group}\Boltly"; Filename: "{app}\Boltly.exe"
-Name: "{group}\Uninstall Boltly"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\Boltly"; Filename: "{app}\Boltly.exe"; Tasks: desktopicon
+Name: "{group}\Boltly"; Filename: "{app}\Boltly.exe"; Comment: "Fast download manager"
+Name: "{group}\{cm:UninstallApp}"; Filename: "{uninstallexe}"
+Name: "{userdesktop}\Boltly"; Filename: "{app}\Boltly.exe"; Comment: "Fast download manager"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Boltly"; ValueData: """{app}\Boltly.exe"" --tray"; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\Boltly.exe"; Parameters: "--browser-setup"; Description: "Launch Boltly and set up the browser extension"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Boltly.exe"; Parameters: "--browser-setup"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
@@ -99,8 +149,7 @@ begin
   WasRunning := CheckForMutexes(Mutexes);
   if WasRunning and not QuitApp(OldDir) then
   begin
-    SuppressibleMsgBox('Boltly is still running. Right-click its icon next to the clock, ' +
-      'choose Quit, then run Setup again.', mbError, MB_OK, IDOK);
+    SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_OK, IDOK);
     Result := False;
   end;
 end;
@@ -131,17 +180,24 @@ function InitializeUninstall(): Boolean;
 begin
   Result := QuitApp(ExpandConstant('{app}'));
   if not Result then
-    MsgBox('Please quit Boltly (right-click its icon next to the clock) and try again.',
-      mbError, MB_OK);
+    MsgBox(CustomMessage('QuitFirst'), mbError, MB_OK);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  DataDir: String;
 begin
-  { the app's own "Start with Windows" switch may have written these values }
   if CurUninstallStep = usPostUninstall then
   begin
+    { the app's own "Start with Windows" switch may have written these values }
     RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'Boltly');
     RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'FlashDM');
     RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'LiteDM');
+    { settings, download list, statistics, browser cache: keep them unless asked (an
+      uninstall before reinstalling shouldn't lose them). Never in a silent uninstall. }
+    DataDir := ExpandConstant('{userappdata}\Boltly');
+    if DirExists(DataDir) and not UninstallSilent() then
+      if MsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+        DelTree(DataDir, True, True, True);
   end;
 end;

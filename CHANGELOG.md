@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.3
+- **A new, professional Windows installer**: Windows 11 look that follows your light / dark mode, Boltly's own pictures, and English or Arabic picked from your Windows language.
+- The setup file and Windows' Installed apps now show the version, publisher, copyright and links to the website, support and updates.
+- Updating over an older Boltly no longer asks "the folder already exists, install anyway?".
+- Uninstalling asks whether to also delete your settings and download list (your downloaded files are never touched).
+
 ## 1.6.2
 - **Pick the time each download starts.** On the quality card choose **At a time…**, set the hour and minute on the clock and press Download: it goes in the list now and starts by itself at that time (today, or tomorrow if that time has passed). The list shows when it starts, and **Start now** starts it early.
 - **"On schedule" really waits.** A download added On schedule while the schedule was off started at once (the schedule only holds downloads while it's on). Boltly now turns the schedule on with its hours and says so.
