@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.1
+- **The quality card has its own small window.** The Download button on a video in the browser opens it on top of the browser; the main Boltly window stays where it is. It closes by itself after Download.
+- **The Download button opens the card on the first click.** When Boltly was hidden next to the clock, the window came up but the card only appeared after another click (the trick used to bring the window to the front put it in menu mode). Fixed, and the window looks for the card the moment it shows.
+- **Videos played as a stream (LinkedIn, and many sites yt-dlp doesn't know)**: the extension notes the video stream a tab plays (.m3u8 / .mpd, also LinkedIn's), and the card reads it with every quality when the page itself can't be read. Feeds preload many videos: the stream named after the clicked video's cover picture is picked, never a document or a picture.
+- **Steady download speed**: the speed is now the average of the last few seconds for every download. Videos used to jump between 0 and peaks, because yt-dlp's own number restarts with every piece of the video.
+- **The Choose quality card opens faster**: Boltly starts reading the video when you point at the Download button, or as soon as you paste a link, and keeps the answer for a few minutes. The picture and title show at once while the sizes load.
+- If the page plays a normal video file, the card can save that file.
+- The Download button no longer shows on animations (short silent loops such as LinkedIn's celebration posts).
+- Clearer messages in the card: "play the video, then press Download" instead of yt-dlp's own errors.
+
 ## 1.6.0
 - **Videos from almost any site** (LinkedIn, Vimeo, Reddit, Twitch, TED, Dailymotion... 1800+ sites through yt-dlp). A link pasted in Boltly that belongs to one of those sites is downloaded as a video, not as a web page.
 - The **Download** button now shows on videos on every website (not only Facebook, Instagram, TikTok and X) and opens the **Choose quality** card. On LinkedIn it finds the post the video belongs to.

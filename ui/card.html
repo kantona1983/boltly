@@ -1,0 +1,49 @@
+<!doctype html>
+<html data-theme="dark" lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Boltly</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  /* The small "Choose quality" window: opened by the Download button on a video in the browser,
+     on top of the browser, without the main Boltly window. */
+  body { background: var(--bg); }
+  .card { display: flex; flex-direction: column; height: 100vh; padding: 18px 20px 16px; gap: 12px; visibility: hidden; }
+  .card.ready { visibility: visible; }
+  .c-top { display: flex; align-items: center; gap: 10px; }
+  .c-top img { width: 22px; height: 22px; border-radius: 6px; }
+  .c-top h2 { margin: 0; font: 700 16px var(--font-display); }
+  .c-top .site { margin-inline-start: auto; color: var(--text-3); font-size: 12px; max-width: 260px; overflow: hidden;
+                 text-overflow: ellipsis; white-space: nowrap; }
+  .c-body { flex: 1; min-height: 0; overflow-y: auto; }
+  .c-body .v-head img { width: 112px; height: 63px; }
+  .c-body .v-tabs { grid-template-columns: repeat(4, 1fr); }
+  .c-body .v-tabs button { padding: 8px 10px; }
+  .c-body .v-list { grid-template-columns: 1fr 1fr; }
+  .c-foot { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .c-foot .v-note { margin-inline-end: auto; }
+  .c-foot .queue { margin-inline-end: auto; }
+  .c-done { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%;
+            color: var(--text-2); font-size: 14px; }
+  .c-done svg { width: 40px; height: 40px; color: var(--green); }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="c-top">
+    <img src="logo.png" alt="">
+    <h2 data-i18n="v.title"></h2>
+    <span class="site" id="c-site" dir="ltr"></span>
+  </div>
+  <div class="c-body" id="v-body"></div>
+  <div class="c-foot">
+    <label class="chip-btn queue-pick queue" data-i18n-title="queue.title"><svg class="i" data-i="clock"></svg>
+      <select id="queue"><option value="main" data-i18n="queue.main"></option><option value="scheduled" data-i18n="queue.scheduled"></option></select></label>
+    <span class="v-note" id="v-note"></span>
+    <button class="btn" id="c-cancel" data-i18n="d.cancel"></button>
+    <button class="btn-primary sm" id="v-go"><svg class="i" data-i="bolt"></svg><span data-i18n="v.download"></span></button>
+  </div>
+</div>
+<script src="card.js"></script>
+</body>
+</html>

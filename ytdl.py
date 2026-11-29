@@ -85,6 +85,9 @@ def _base_opts(headers=None):
 def friendly_error(e):
     """(error_code, message) for the usual yt-dlp failures on non-YouTube sites."""
     s = str(e)
+    # yt-dlp's own advice ("please report this issue on github...", "yt-dlp -U") means nothing here
+    s = re.sub(r";?\s*please report this issue.*$", "", s, flags=re.I | re.S)
+    s = re.sub(r"^ERROR:\s*", "", s).strip()
     if re.search(r"Unsupported URL|No video formats found|no video|There's no video", s, re.I):
         return "novideo", s
     if re.search(r"log ?in|logged[- ]?in|sign ?in|cookies|authenticat|private|members only|registered users", s, re.I):
@@ -262,12 +265,10 @@ def download_video(mgr, t):
                 size = 0
             if not size:
                 t.size, t.downloaded = 0, got
-                t.speed = d.get("speed") or 0
-                return
+                return               # (the speed is measured by the engine from t.downloaded)
             state["size"] = max(state["size"], size)
             t.size = state["size"]
             t.downloaded = min(max(t.downloaded, got), t.size)
-            t.speed = d.get("speed") or 0
         elif d["status"] == "finished" and fn not in state["seen"]:
             if fn and re.search(r"\.(vtt|srt|ass|ttml|srv\d|json3|jpg|jpeg|png|webp)$", fn, re.I):
                 return               # subtitles / cover picture: not part of the progress
@@ -275,7 +276,6 @@ def download_video(mgr, t):
             state["done"] += d.get("total_bytes") or d.get("downloaded_bytes") or 0
             state["size"] = max(state["size"], state["done"])
             t.downloaded, t.size = state["done"], state["size"]
-            t.speed = 0
 
     opts = _base_opts(t.headers)
     has_ffmpeg = "ffmpeg_location" in opts
@@ -284,9 +284,12 @@ def download_video(mgr, t):
     if LIMITER.rate:   # yt-dlp has its own limiter: give this video its share of the budget
         running = sum(1 for x in mgr.tasks if x.status == RUNNING) or 1
         opts["ratelimit"] = max(16 * 1024, LIMITER.rate // running)
+    # a bare stream (.m3u8/.mpd from a page) has no title of its own ("master"): use the page's
+    stream = re.search(r"\.(m3u8|mpd)(\?|$)", urllib.parse.urlparse(t.url).path + "?", re.I)
+    name = (safe_name(t.title)[:150] + ".%(ext)s") if stream and t.title and t.title != t.url else "%(title).150B.%(ext)s"
     opts.update({
         "format": fmt,
-        "outtmpl": os.path.join(t.dest_dir, "%(title).150B.%(ext)s"),
+        "outtmpl": os.path.join(t.dest_dir, name),
         "noplaylist": True,
         "progress_hooks": [hook],
     })

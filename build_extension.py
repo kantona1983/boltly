@@ -20,7 +20,7 @@ BASE = {
     "version": VERSION,
     "description": "Send downloads and videos from YouTube and other sites to Boltly.",
     "permissions": ["downloads", "contextMenus", "cookies", "storage", "notifications",
-                    "alarms", "tabs", "scripting"],
+                    "alarms", "tabs", "scripting", "webRequest"],
     "host_permissions": ["<all_urls>"],
     "action": {"default_popup": "popup.html", "default_title": "Boltly",
                "default_icon": {str(n): f"icons/icon{n}.png" for n in (16, 32, 48)}},

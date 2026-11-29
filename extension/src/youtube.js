@@ -59,6 +59,10 @@
       <button class="btn" id="btn" title="Download with Boltly">${BOLT}Download</button>
       <div class="menu" id="menu"></div>`;
     root.getElementById("btn").addEventListener("click", toggleMenu);
+    // pointing at the button: Boltly starts reading the video now, so the card opens faster
+    root.getElementById("btn").addEventListener("pointerenter", () => {
+      if (!isPlaylistPage()) B.runtime.sendMessage({ type: "prefetch", url: location.href }).catch(() => null);
+    });
     // Keep clicks/keys on the button from reaching the player (no pause, no seek, no fullscreen).
     for (const ev of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "keydown", "keyup", "contextmenu"])
       host.addEventListener(ev, (e) => e.stopPropagation());

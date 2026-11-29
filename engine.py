@@ -51,6 +51,7 @@ UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 CHUNK = 256 * 1024
 MIN_SPLIT = 2 * 1024 * 1024  # don't split files smaller than this
+SPEED_WINDOW = 4.0           # seconds of history behind the speed shown
 YT_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
 
 # statuses
@@ -397,16 +398,21 @@ class Manager:
                         active.append(t)
             now = time.time()
             for t in list(self.tasks):
-                if t.kind == "http":
-                    prev = last.get(t.id)
-                    if prev and t.status == RUNNING:
-                        dt = now - prev[1]
-                        if dt > 0:
-                            inst = (t.downloaded - prev[0]) / dt
-                            t.speed = t.speed * 0.6 + inst * 0.4
-                    elif t.status != RUNNING:
-                        t.speed = 0
-                    last[t.id] = (t.downloaded, now)
+                # Speed = bytes over the last ~4 s, for files and videos alike. (yt-dlp's own
+                # number restarts with every piece of a video, so it jumped between 0 and peaks.)
+                if t.status != RUNNING:
+                    t.speed = 0
+                    last.pop(t.id, None)
+                    continue
+                hist = last.setdefault(t.id, [])
+                if hist and t.downloaded < hist[-1][1]:
+                    hist.clear()                      # restarted from the beginning
+                hist.append((now, t.downloaded))
+                while len(hist) > 2 and now - hist[0][0] > SPEED_WINDOW:
+                    hist.pop(0)
+                if len(hist) >= 2 and hist[-1][0] > hist[0][0]:
+                    inst = (hist[-1][1] - hist[0][1]) / (hist[-1][0] - hist[0][0])
+                    t.speed = inst if not t.speed else t.speed * 0.5 + inst * 0.5
             if now - last_save > 2:
                 last_save = now
                 try:

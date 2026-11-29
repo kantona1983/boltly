@@ -200,7 +200,7 @@
   "pw.shutdown": "Your computer will shut down in {s} s",
   "pw.cancel": "Cancel",
   "v.title": "Choose quality",
-  "v.loading": "Reading the video…",
+  "v.loading": "Reading the qualities and sizes from the site…",
   "v.err": "Couldn't read this link: {e}",
   "v.video": "Video",
   "v.audio": "Audio only",
@@ -380,7 +380,10 @@
   "s.g.speed": "Speed",
   "col.sort.h": "Click to sort · drag the line on the edge to make the column wider or narrower",
   "m.novideo": "No video found on this page. Open the post itself and use the Download button on the video.",
-  "m.login": "This video needs you signed in: open it in your browser and use the Download button on the video."
+  "m.login": "This video needs you signed in: open it in your browser and use the Download button on the video.",
+  "v.direct": "Saved as the page plays it (the site’s own file)",
+  "m.playfirst": "Couldn’t find this video’s stream. Reload the page, play the video for a few seconds, then press Download on it again. (A picture, an animation or a document has no video to save.)",
+  "card.added": "Added to Boltly ⚡"
  },
  "ar": {
   "f.all": "كل التحميلات",
@@ -583,7 +586,7 @@
   "pw.shutdown": "سيتم إيقاف تشغيل الجهاز خلال {s} ث",
   "pw.cancel": "إلغاء",
   "v.title": "اختيار الجودة",
-  "v.loading": "جارٍ قراءة الفيديو…",
+  "v.loading": "جارٍ قراءة الجودات والأحجام من الموقع…",
   "v.err": "تعذّر قراءة هذا الرابط: {e}",
   "v.video": "فيديو",
   "v.audio": "صوت فقط",
@@ -763,6 +766,9 @@
   "s.g.speed": "السرعة",
   "col.sort.h": "اضغط للترتيب · اسحب الخط اللي على الطرف علشان تكبّر العمود أو تصغّره",
   "m.novideo": "مفيش فيديو في الصفحة دي. افتح البوست نفسه واستخدم زرار Download اللي على الفيديو.",
-  "m.login": "الفيديو ده محتاج تسجيل دخول: افتحه في المتصفح واستخدم زرار Download اللي على الفيديو."
+  "m.login": "الفيديو ده محتاج تسجيل دخول: افتحه في المتصفح واستخدم زرار Download اللي على الفيديو.",
+  "v.direct": "هيتحفظ زي ما الصفحة بتشغّله (ملف الموقع نفسه)",
+  "m.playfirst": "مش لاقي بث الفيديو ده. اعمل تحديث للصفحة، وشغّل الفيديو كام ثانية، وبعدين دوس Download عليه تاني. (الصورة أو الأنيميشن أو الملف المستند مفيهمش فيديو يتحفظ.)",
+  "card.added": "اتضاف لـ Boltly ⚡"
  }
 }

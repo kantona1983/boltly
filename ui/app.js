@@ -478,7 +478,15 @@ function updateChrome(st) {
   $("conn-t").textContent = t(st.ext ? "conn.on" : "conn.off");
 }
 
+// The window asks Python what changed twice a second. While it's hidden next to the clock the
+// browser engine slows timers down (up to once a minute), so when Boltly is brought up (the
+// Download button in a browser) Python calls __pollNow() to look at once instead.
+let pollTimer = 0, polling = false;
+window.__pollNow = () => { if (!polling) poll(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) window.__pollNow(); });
 async function poll() {
+  polling = true;
+  clearTimeout(pollTimer);
   try {
     const st = await API.state();
     tasks = st.tasks.slice();
@@ -489,10 +497,11 @@ async function poll() {
     (st.toasts || []).forEach(([kind, key, params]) => toast(t(key, params || {}), kind));
     if (st.clip && document.activeElement !== $("url")) { $("url").value = st.clip; toast(t("toast.clip"), "info"); }
     if (st.open) openSheet(st.open);
-    if (st.choose) { closeSheets(); openChooser(st.choose); }
+    if (st.choose) { closeSheets(); openChooser(st.choose.url || st.choose, st.choose); }
     handleExtras(st);
   } catch (e) { /* app is shutting down */ }
-  setTimeout(poll, document.hidden ? 1500 : 500);
+  polling = false;
+  pollTimer = setTimeout(poll, document.hidden ? 1500 : 500);
 }
 
 /* ---------------- toasts ---------------- */
@@ -526,7 +535,7 @@ async function rowAction(action, t) {
   } else if (action === "folder") await API.action(t.id, "folder");
   else if (action === "remove") { await API.remove([t.id], false); selected.delete(t.id); }
   else if (action === "delete") openDelete(selected.has(t.id) ? [...selected] : [t.id], true);
-  poll.now?.();
+  window.__pollNow();
 }
 
 /* ---------------- list mouse / keyboard ---------------- */
@@ -618,15 +627,24 @@ const close_ = (id) => $(id).classList.remove("open");
 
 /* ---------------- "Choose quality": sizes per quality, file type, subtitles ---------------- */
 let vInfo = null, vSel = { type: "mp4", q: "" }, vUrl = "";
-async function openChooser(url) {
+async function openChooser(url, preview) {
   vUrl = url; vInfo = null;
   $("v-sub").textContent = url; $("v-note").textContent = "";
-  $("v-body").innerHTML = `<div class="v-loading"><span class="spin"></span>${t("v.loading")}</div>`;
+  // show what we already know (picture, title) at once; the sizes come from the site
+  const p = preview || {};
+  const head = (p.thumb || p.title) ? `<div class="v-head">${p.thumb ? `<img src="${esc(p.thumb)}" alt="" onerror="this.remove()">` : ""}
+      <div><div class="v-name">${esc(p.title || "")}</div></div></div>` : "";
+  $("v-body").innerHTML = `${head}<div class="v-loading"><span class="spin"></span>${t("v.loading")}</div>`;
   $("v-go").disabled = true;
   open_("vinfo");
   const r = await API.video_info(url);
   if (vUrl !== url) return;
-  if (!r || !r.ok) { $("v-body").innerHTML = `<div class="v-loading err">${esc(t("v.err", { e: (r && r.msg) || "?" }))}</div>`; return; }
+  if (!r || !r.ok) {
+    const msg = r && r.code === "novideo" ? t("m.novideo") : r && r.code === "login" ? t("m.login")
+      : r && r.code === "playfirst" ? t("m.playfirst") : t("v.err", { e: (r && r.msg) || "?" });
+    $("v-body").innerHTML = `${head}<div class="v-loading err">${esc(msg)}</div>`;
+    return;
+  }
   vInfo = r;
   const def = (r.options.mp4.find((o) => o.h <= 1080) || r.options.mp4[0] || r.options.webm[0]);
   vSel = { type: r.options.mp4.length ? "mp4" : "webm", q: def ? def.q : "" };
@@ -634,7 +652,8 @@ async function openChooser(url) {
 }
 function renderChooser() {
   const r = vInfo;
-  const types = [["mp4", "v.video"], ["webm", "v.video"], ["mp3", "v.audio"], ["m4a", "v.audio"]];
+  // r.direct: the file the page plays (yt-dlp couldn't read the post): one choice, as it is
+  const types = r.direct ? [["mp4", "v.video"]] : [["mp4", "v.video"], ["webm", "v.video"], ["mp3", "v.audio"], ["m4a", "v.audio"]];
   const tabs = types.map(([k, g]) => `<button data-v="${k}" class="${vSel.type === k ? "on" : ""}"><b>${t("v." + k)}</b><small>${t(g)} · ${t("v." + k + ".h")}</small></button>`).join("");
   let rows = "";
   if (vSel.type === "mp4" || vSel.type === "webm") {
@@ -649,8 +668,8 @@ function renderChooser() {
   const subs = r.subs.map((x) => `<option value="${esc(x.code)}">${esc(x.name)}${x.auto ? " " + t("v.subs.auto") : ""}</option>`).join("");
   const video = vSel.type === "mp4" || vSel.type === "webm";
   $("v-body").innerHTML = `
-    <div class="v-head">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : ""}
-      <div><div class="v-name">${esc(r.title)}</div><div class="v-meta">${esc(r.channel)} · ${fmtDur(r.duration)}</div></div></div>
+    <div class="v-head">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" onerror="this.remove()">` : ""}
+      <div><div class="v-name">${esc(r.title)}</div><div class="v-meta">${esc([r.channel, r.duration ? fmtDur(r.duration) : ""].filter(Boolean).join(" · "))}</div></div></div>
     <div class="v-tabs">${tabs}</div>
     <div class="v-list">${rows}</div>
     ${video && r.subs.length ? `<div class="v-subs"><b>${t("v.subs")}</b>
@@ -658,7 +677,7 @@ function renderChooser() {
       <label class="check small"><input type="checkbox" id="v-embed" checked><i></i><span>${t("v.subs.embed")}</span></label></div>` : ""}`;
   const want = settings.subs_lang;
   if (want && $("v-subs")) { const m = r.subs.find((x) => x.code === want || x.code.startsWith(want + "-")); if (m) $("v-subs").value = m.code; }
-  $("v-note").textContent = r.ffmpeg ? "" : t("v.noffmpeg");
+  $("v-note").textContent = r.direct ? t("v.direct") : r.ffmpeg ? "" : t("v.noffmpeg");
   $("v-go").disabled = video && !vSel.q;
 }
 function bindChooser() {
@@ -1152,9 +1171,19 @@ function bindMain() {
   $("paste").addEventListener("click", async (e) => {
     e.preventDefault();
     const text = API.paste ? await API.paste() : "";
-    if (text) { $("url").value = text; $("url").focus(); } else toast(t("paste.empty"), "info");
+    if (text) { $("url").value = text; $("url").focus(); $("url").dispatchEvent(new Event("input")); }
+    else toast(t("paste.empty"), "info");
   });
   $("url").addEventListener("keydown", (e) => { if (e.key === "Enter") addUrl(); });
+  // a video link pasted with "Choose quality" selected: start reading it before Download is pressed
+  let pre = 0;
+  $("url").addEventListener("input", () => {
+    clearTimeout(pre);
+    pre = setTimeout(() => {
+      const u = $("url").value.trim();
+      if ($("quality").value === "__choose" && /^https?:\/\/\S+$/i.test(u) && API.prefetch) API.prefetch(u);
+    }, 400);
+  });
   $("quality").addEventListener("change", (e) => API.set_setting("quality", e.target.value));
   $("search").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
   $("resume-all").addEventListener("click", () => API.bulk(null, "resume"));
@@ -1220,7 +1249,7 @@ async function start(api) {
   API.window_ready();
   if (boot.open) openSheet(boot.open);
   else if (boot.welcome) openWelcome();
-  setTimeout(poll, 500);
+  pollTimer = setTimeout(poll, 500);
 }
 
 if (window.pywebview && window.pywebview.api) start(window.pywebview.api);

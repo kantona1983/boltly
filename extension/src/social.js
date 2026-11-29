@@ -19,6 +19,29 @@
     return m ? `https://www.linkedin.com/feed/update/${m[0]}/` : "";
   }
 
+  // The video's cover picture (poster, or an <img> next to it in the player)
+  function coverOf(video) {
+    let box = video;
+    for (let i = 0; i < 6 && box; i++, box = box.parentElement) {
+      const img = box.querySelector && box.querySelector("img");
+      if (img && (img.currentSrc || img.src)) return img.currentSrc || img.src;
+    }
+    return "";
+  }
+  // Ids in the cover's address. Sites name the cover and the video's stream after the same id
+  // (LinkedIn: /dms/image/v2/<id>/videocover... and /playlist/vid/<kind>/<id>/...), which tells
+  // which of the streams a feed loaded belongs to this video.
+  function videoIds(video) {
+    const ids = new Set();
+    for (const u of [video.poster, coverOf(video)]) {
+      try {
+        for (const p of new URL(u, location.href).pathname.split("/"))
+          if (p.length >= 12 && /\d/.test(p) && /[A-Za-z]/.test(p) && !/\.(jpe?g|png|webp|gif)$/i.test(p)) ids.add(p);
+      } catch { /* no picture */ }
+    }
+    return [...ids].slice(0, 6);
+  }
+
   function postUrl(video) {
     const li = linkedinPost(video);
     if (li) return li;
@@ -66,6 +89,10 @@
       </style>
       <button class="btn" id="btn" title="Download with Boltly">${BOLT}Download</button>`;
     root.getElementById("btn").addEventListener("click", send);
+    // pointing at the button: Boltly starts reading the video now, so the card opens faster
+    root.getElementById("btn").addEventListener("pointerenter", () => {
+      if (current) B.runtime.sendMessage({ type: "prefetch", url: postUrl(current) }).catch(() => null);
+    });
     for (const ev of ["click", "mousedown", "mouseup", "pointerdown", "pointerup", "dblclick", "contextmenu"])
       host.addEventListener(ev, (e) => e.stopPropagation());
     host.addEventListener("mouseenter", () => clearTimeout(hideTimer));
@@ -105,7 +132,11 @@
     if (!current) return;
     const url = postUrl(current);
     if (!current.paused) current.pause();          // you're picking a download, not watching
-    B.runtime.sendMessage({ type: "choose", url })
+    // the file the page is playing: if yt-dlp can't read the post, Boltly can still save it
+    const src = /^https?:/.test(current.currentSrc || "") ? current.currentSrc : "";
+    const og = document.querySelector("meta[property='og:title']");
+    B.runtime.sendMessage({ type: "choose", url, src, poster: current.poster || coverOf(current),
+                            ids: videoIds(current), title: (og && og.content) || document.title || "" })
       .catch(() => null)
       .then((r) => toast(r && r.ok ? "Choose the quality in Boltly ⚡" : "Boltly is not running"));
   }
@@ -121,7 +152,8 @@
     for (const v of document.querySelectorAll("video")) {
       const r = v.getBoundingClientRect();
       // big enough to be a real video (not a little animated icon or a muted background loop)
-      if (v.loop && v.muted && !v.controls && r.width > innerWidth * 0.9) continue;
+      // animations drawn as videos (a short silent loop with no controls: celebrations, banners)
+      if (v.loop && v.muted && !v.controls && (r.width > innerWidth * 0.9 || (v.duration && v.duration < 30))) continue;
       if (r.width >= 200 && r.height >= 112 && e.clientX >= r.left && e.clientX <= r.right &&
           e.clientY >= r.top && e.clientY <= r.bottom) { hit = v; break; }
     }

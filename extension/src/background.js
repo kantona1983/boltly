@@ -82,8 +82,16 @@ async function sendVideo(url, quality, playlist = false, title = "") {
 }
 
 // Open Boltly's "Choose quality" card for the video on this page (sizes, MP4/WebM/MP3, subtitles).
-async function chooseVideo(url) {
-  const ok = !!(await api("/add", { url, kind: "video", choose: true, ...(await siteAuth(url)) }));
+// src/poster/title: the file the page plays, for when yt-dlp can't read the post.
+async function chooseVideo(url, extra = {}, tabId = -1) {
+  await streamsLoaded;
+  const more = { poster: extra.poster || "", page_title: extra.title || "",
+                 streams: tabId >= 0 ? streamsFor(tabId, Array.isArray(extra.ids) ? extra.ids : []) : [] };
+  if (extra.src) {
+    more.src = extra.src;
+    more.src_cookies = await cookieHeader(extra.src);
+  }
+  const ok = !!(await api("/add", { url, kind: "video", choose: true, ...(await siteAuth(url)), ...more }));
   if (!ok) notify("Boltly is not running", "Open Boltly and try again.");
   return ok;
 }
@@ -113,6 +121,75 @@ B.downloads?.onCreated.addListener(async (item) => {
   }
 });
 
+// ---------- video streams each tab plays ----------
+// Many sites (LinkedIn, news sites, course sites...) play video as a stream (HLS .m3u8 / DASH
+// .mpd) through a blob: player, and some hide the post link. Remember the stream addresses a
+// tab loads (only those, nothing else) so the Download button can hand them to Boltly.
+const streams = new Map();   // tab id -> [{ url, kind, at }]
+const SEG = /\.(ts|m4s|aac|vtt)(\?|$)|[/_-](seg|segment|chunk|frag|fragment)[-_]?\d+/i;
+function noteStream(d) {
+  if (d.tabId < 0 || !/^https?:/.test(d.url)) return;
+  const ct = ((d.responseHeaders || []).find((h) => h.name.toLowerCase() === "content-type") || {}).value || "";
+  const path = new URL(d.url).pathname;
+  // never documents, pictures or subtitles (LinkedIn's slide documents are "...document-manifest")
+  if (/\/(document|image|images)\/|\.(pdf|jpe?g|png|webp|gif|vtt|srt)$/i.test(path) || /^(image|text\/vtt)/i.test(ct)) return;
+  const av = /^(video|audio)\//i.test(ct);
+  let kind = "";
+  if (/mpegurl/i.test(ct) || /\.m3u8$/i.test(path)) kind = "hls";
+  else if (/dash\+xml/i.test(ct) || /\.mpd$/i.test(path)) kind = "dash";
+  // lists without the usual ending (LinkedIn: /playlist/vid/dash/<id>/...): yt-dlp checks them
+  else if (!av && /\/(dash|hls)\/|manifest|master\b/i.test(path) && d.type !== "media") kind = "dash";
+  else if (SEG.test(path) || /^video\/mp2t|^video\/iso\.segment/i.test(ct) || (av && d.type !== "media")) kind = "seg";
+  else if (d.type === "media" && /^video\//i.test(ct)) kind = "file";
+  if (!kind) return;
+  const list = streams.get(d.tabId) || [];
+  const old = list.find((s) => s.url === d.url);
+  if (old) old.at = Date.now(); else list.push({ url: d.url, kind, at: Date.now() });
+  streams.set(d.tabId, list.slice(-60));
+  saveStreams();
+}
+// The background worker can be stopped when idle: keep the list in session storage (memory only,
+// gone when the browser closes) and read it back when it starts again.
+let saveTimer = 0;
+function saveStreams() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { B.storage.session?.set({ streams: [...streams.entries()] }); } catch (e) { /* no session storage */ }
+  }, 400);
+}
+const streamsLoaded = (async () => {
+  try {
+    const r = await B.storage.session?.get("streams");
+    for (const [id, list] of (r && r.streams) || []) if (!streams.has(id)) streams.set(id, list);
+  } catch (e) { /* older browser */ }
+})();
+try {
+  B.webRequest.onHeadersReceived.addListener(noteStream, { urls: ["<all_urls>"], types: ["xmlhttprequest", "media", "other"] },
+                                             ["responseHeaders"]);
+} catch (e) { /* no webRequest (Safari): only yt-dlp's own page reading */ }
+B.tabs.onRemoved.addListener((id) => { streams.delete(id); saveStreams(); });
+
+// The streams most likely to be the video you clicked: the lists that share the most parts of
+// their address with the piece of video fetched last (the one playing: a feed preloads many
+// lists, but only the playing video keeps fetching pieces), then the newest.
+// ids: from the clicked video's cover picture. When given, only streams named after the same id
+// count (a feed holds many videos; sending another one's stream downloads the wrong thing).
+function streamsFor(tabId, ids = []) {
+  const now = Date.now();
+  const list = (streams.get(tabId) || []).filter((s) => now - s.at < 10 * 60 * 1000);
+  const lists = list.filter((s) => s.kind !== "seg");
+  const seg = list.filter((s) => s.kind === "seg").sort((a, b) => b.at - a.at)[0];
+  const parts = (u) => { try { const x = new URL(u); return new Set([x.host, ...x.pathname.split("/").filter((p) => p.length > 3)]); } catch { return new Set(); } };
+  const own = new Set(ids);
+  const byId = (s) => [...parts(s.url)].some((p) => own.has(p));
+  if (own.size && lists.some(byId)) return lists.filter(byId).sort((a, b) => b.at - a.at).slice(0, 4).map((s) => s.url);
+  if (own.size && list.some(byId)) return [];      // its pieces are here but not its list: the page has to be reloaded
+  const segParts = seg ? parts(seg.url) : new Set();
+  const score = (s) => [...parts(s.url)].filter((p) => segParts.has(p)).length;
+  lists.sort((a, b) => score(b) - score(a) || b.at - a.at);
+  return lists.slice(0, 4).map((s) => s.url);
+}
+
 // ---------- context menus ----------
 function buildMenus() {
   Promise.resolve(B.contextMenus.removeAll()).then(() => {
@@ -137,12 +214,12 @@ B.contextMenus.onClicked.addListener(async (info, tab) => {
   } else if (info.menuItemId === "ldm-media") {
     const url = info.srcUrl;
     if (url && /^https?:/.test(url)) await sendFile(url, { referrer: ref });   // a real file (.mp4 ...)
-    else await chooseVideo(ref);             // blob: stream (most sites): yt-dlp reads the page
+    else await chooseVideo(ref, { title: tab?.title }, tab?.id ?? -1);   // blob: stream: the page / its streams
   } else if (info.menuItemId === "ldm-links") {
     await openLinks(tab);
   } else if (info.menuItemId === "ldm-page-video") {
     if (isYouTube(ref) && hasList(ref)) await sendVideo(ref, null, true, tab?.title || "");
-    else await chooseVideo(ref);
+    else await chooseVideo(ref, { title: tab?.title }, tab?.id ?? -1);
   }
 });
 
@@ -194,7 +271,11 @@ B.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     if (msg.type === "status") sendResponse({ alive: await isAlive() });
     else if (msg.type === "video") sendResponse({ ok: await sendVideo(msg.url, msg.quality, msg.playlist, msg.title) });
-    else if (msg.type === "choose") sendResponse({ ok: await chooseVideo(msg.url) });
+    else if (msg.type === "choose") sendResponse({ ok: await chooseVideo(msg.url, msg, sender.tab ? sender.tab.id : -1) });
+    else if (msg.type === "prefetch") {             // start reading the video before the click
+      await api("/prefetch", { url: msg.url, ...(await siteAuth(msg.url)) }, 2000);
+      sendResponse({ ok: true });
+    }
     else if (msg.type === "show") sendResponse({ ok: !!(await api("/show", {})) });
     else if (msg.type === "openLinks") sendResponse({ ok: await openLinks(msg.tab) });
     else if (msg.type === "getLinks") sendResponse(pageLinks.get(msg.tab) || null);

@@ -7,10 +7,12 @@ Everything that differs between Windows and macOS lives in plat.py.
 import ctypes
 import json
 import os
+import re
 import shutil
 import sys
 import threading
 import time
+import urllib.parse
 
 _T0 = time.time()
 
@@ -70,6 +72,7 @@ _trace("modules imported")
 
 UI_INDEX = os.path.join(RES, "ui", "index.html")
 UI_ASK = os.path.join(RES, "ui", "ask.html")
+UI_CARD = os.path.join(RES, "ui", "card.html")
 ICON_PNG = os.path.join(RES, "assets", "icon.png")
 ICON_ICO = os.path.join(RES, "assets", "icon.ico")
 # Windows: the installer puts the extension next to Boltly.exe.
@@ -142,7 +145,11 @@ class Api:
         if a.power_at:
             power = {"action": a.power_action, "left": max(0, int(a.power_at - time.time()))}
         return {"tasks": out, "speed": speed, "ext": time.time() - a.last_ext_ping < 150,
-                "toasts": toasts, "clip": clip, "open": opened, "choose": choose,
+                "toasts": toasts, "clip": clip, "open": opened,
+                # what the card can show at once, before yt-dlp has read the sizes
+                "choose": {"url": choose, "title": (a.choose_info.get(choose) or {}).get("title", ""),
+                           "thumb": (a.choose_info.get(choose) or {}).get("poster") or engine.youtube_thumb(choose)}
+                if choose else "",
                 "dups": [dict(token=k, **v["show"]) for k, v in a.dups.items()],
                 "power": power, "hold": a.mgr.hold_scheduled, "limit": LIMITER.rate,
                 "when_done": a.cfg["when_done"], "update": updater.ready(), "disk": self._disk_free()}
@@ -211,15 +218,41 @@ class Api:
     def add(self, url, quality=None, playlist=True, opts=None):
         o = dict(opts or {})
         if "container" in o:                      # from the "Choose quality" card: it's a video
+            info = self._app.choose_info.pop(url, None) or {}
+            if info.get("direct"):                # yt-dlp couldn't read it: save the page's file
+                name = engine.safe_name(info.get("title") or "video")
+                return self._app.request_add({"url": info["src"], "kind": "http", "headers": info["src_headers"],
+                                              "name_hint": name if name.lower().endswith(".mp4") else name + ".mp4",
+                                              "title": info.get("title") or "", "queue": o.get("queue")})
             o["kind"] = "yt"
-            o["headers"] = self._app.choose_headers.pop(url, None) or {}
+            o["headers"] = info.get("headers") or {}
+            if info.get("stream"):                # the page's stream: download that, named after the page
+                return self._app.request_add({"url": info["stream"], "quality": quality, "playlist": False,
+                                              **o, "headers": info["stream_headers"],
+                                              "title": info.get("title") or "", "force": True})
         return self._app.request_add({"url": url, "quality": quality, "playlist": bool(playlist), **o})
 
     def video_info(self, url):
-        try:
-            return {"ok": True, **ytdl.video_info(url, self._app.choose_headers.get(url))}
-        except Exception as e:  # noqa: BLE001
-            return {"ok": False, "msg": str(e)[:300]}
+        return self._app.video_info(url)
+
+    # the small "Choose quality" window
+    def card_next(self):
+        return self._app.card_req
+
+    def card_download(self, url, quality, opts=None):
+        r = self.add(url, quality, False, opts)
+        self._app.card_close(delay=1.2)          # shows "Added to Boltly" for a moment
+        return r
+
+    def card_close(self):
+        self._app.card_close()
+        return True
+
+    def prefetch(self, url):
+        """A link pasted in the box with "Choose quality" selected: start reading it now."""
+        if url.startswith(("http://", "https://")):
+            self._app.prefetch(url, (self._app.choose_info.get(url) or {}).get("headers"))
+        return True
 
     def resolve_dup(self, token, choice):
         """Duplicate dialog: 'again' downloads it anyway, 'open' shows the old one."""
@@ -517,7 +550,11 @@ class Boltly:
         self.pending_clip = ""
         self.pending_open = ""
         self.pending_choose = ""       # video link to open in the "Choose quality" card
-        self.choose_headers = {}       # that link -> its site's cookies / browser name (from the extension)
+        self.choose_info = {}          # that link -> its site's cookies, browser name, the page's file
+        self.card_win = None           # the small "Choose quality" window
+        self.card_req = None           # the video it shows
+        self.vinfo = {}                # link -> video info being read / read (the card opens faster)
+        self.vinfo_lock = threading.Lock()
         self.boot_used = False
         self.last_ext_ping = 0
         self.visible = False
@@ -569,6 +606,82 @@ class Boltly:
         self.add(**{k: v for k, v in req.items() if k not in ("force", "skip_dups")})
         logs.info("Added %s (%s)", logs.safe_url(url), req.get("kind") or "auto")
         return {"ok": True}
+
+    # ----- "Choose quality": read the video early, keep the answer for a few minutes
+    VINFO_KEEP = 300
+
+    def prefetch(self, url, headers=None):
+        """Start reading a video's qualities/sizes in the background (mouse on a Download button,
+        a link pasted in the box). video_info() then waits for this instead of starting over."""
+        with self.vinfo_lock:
+            e = self.vinfo.get(url)
+            if e and (not e["done"].is_set() or (time.time() - e["at"] < self.VINFO_KEEP and e["result"]["ok"])):
+                return e
+            e = {"at": time.time(), "done": threading.Event(), "result": None}
+            self.vinfo[url] = e
+            for old in sorted(self.vinfo, key=lambda k: self.vinfo[k]["at"])[:-12]:
+                if self.vinfo[old]["done"].is_set():
+                    del self.vinfo[old]
+
+        def work():
+            try:
+                e["result"] = {"ok": True, **ytdl.video_info(url, headers)}
+            except Exception as ex:  # noqa: BLE001
+                code, msg = ytdl.friendly_error(ex)
+                e["result"] = {"ok": False, "code": code, "msg": msg[:300]}
+            e["at"] = time.time()
+            e["done"].set()
+        threading.Thread(target=work, daemon=True).start()
+        return e
+
+    def video_info(self, url):
+        info = self.choose_info.get(url) or {}
+        e = self.prefetch(url, info.get("headers"))
+        if not e["done"].wait(180):
+            return {"ok": False, "code": "", "msg": "timed out"}
+        r = e["result"]
+        if r["ok"] or not info:
+            return r
+        # yt-dlp can't read the page itself (LinkedIn, sites it doesn't know):
+        # 1) a video stream the page played (.m3u8 / .mpd) -> yt-dlp reads that, with all qualities
+        for s in info.get("streams") or []:
+            try:
+                d = ytdl.video_info(s, info["stream_headers"])
+            except Exception:  # noqa: BLE001
+                continue
+            # only a real video: it has a picture size or a length (a slides document doesn't)
+            real = d.get("duration") or any(o.get("h") for o in d["options"]["mp4"] + d["options"]["webm"])
+            if real:
+                info["stream"] = s
+                return {"ok": True, **d, "title": info.get("title") or d.get("title") or "",
+                        "thumb": info.get("poster") or d.get("thumb") or "",
+                        "channel": urllib.parse.urlparse(url).netloc}
+        # 2) a normal video file the page plays -> save it as it is
+        if info.get("src"):
+            d = self._direct_info(info)
+            if d:
+                info["direct"] = True
+                return d
+        # nothing found: most players only load the video once it plays
+        return dict(r, code="playfirst" if r.get("code") in ("", "novideo") else r.get("code"))
+
+    def _direct_info(self, info):
+        try:
+            resp = engine._open(info["src"], 0, 0, headers=info["src_headers"], timeout=20)
+            try:
+                m = re.search(r"/(\d+)", resp.headers.get("Content-Range", ""))
+                size = int(m.group(1)) if m else int(resp.headers.get("Content-Length") or 0)
+                ctype = resp.headers.get("Content-Type", "")
+            finally:
+                resp.close()
+        except Exception:  # noqa: BLE001
+            return None
+        if ctype and not ctype.startswith(("video/", "application/octet-stream", "binary/")):
+            return None
+        return {"ok": True, "direct": True, "title": info.get("title") or "", "channel":
+                urllib.parse.urlparse(info["src"]).netloc, "duration": 0, "thumb": info.get("poster") or "",
+                "options": {"mp4": [{"q": "Best", "h": 0, "size": size}], "webm": []},
+                "audio": {"mp3": 0, "m4a": 0}, "subs": [], "ffmpeg": bool(tools.find_ffmpeg())}
 
     def _dest(self, kind):
         dest = self.cfg["download_dir"]
@@ -625,6 +738,65 @@ class Boltly:
                     self.toast("toast.relinked", "ok", title=t.title)
                     return True
         return False
+
+    # ----- the small "Choose quality" window (Download button on a video in the browser)
+    def open_card(self, url):
+        """Show the quality card in its own small window on top of the browser; the main window
+        stays where it is (hidden next to the clock, or behind)."""
+        import uuid
+        import webview
+        info = self.choose_info.get(url) or {}
+        self.card_req = {"token": uuid.uuid4().hex[:10], "url": url, "title": info.get("title", ""),
+                         "thumb": info.get("poster") or engine.youtube_thumb(url),
+                         "site": urllib.parse.urlparse(url).netloc.removeprefix("www."),
+                         "lang": i18n.current, "theme": "light" if not is_dark(self.cfg["theme"]) else "dark",
+                         "queue": self.cfg["default_queue"], "subs_lang": self.cfg["subs_lang"]}
+        if self.card_win is not None:             # already open: switch it to this video now
+            w = self.card_win
+
+            def switch():
+                try:
+                    w.evaluate_js("window.__next && window.__next()")
+                except Exception:  # noqa: BLE001
+                    pass
+            threading.Thread(target=switch, daemon=True).start()
+            self._card_front()
+            return
+        try:
+            self.card_win = webview.create_window(
+                "Boltly", url=UI_CARD, js_api=Api(self), width=640, height=640, min_size=(560, 480),
+                on_top=True, background_color="#0c0e14" if is_dark(self.cfg["theme"]) else "#f4f5f9")
+            self.card_win.events.closed += self._card_closed
+            self.card_win.events.loaded += self._card_front
+        except Exception as e:  # noqa: BLE001  no second window: use the card in the main window
+            logs.error("card window: %s", e)
+            self.card_win = None
+            self.pending_choose = url
+            self.show()
+
+    def _card_front(self):
+        w = self.card_win
+        if not w:
+            return
+        try:
+            w.show()
+            w.restore()
+            if plat.IS_WIN:
+                plat.bring_to_front(int(w.native.Handle.ToInt64()))
+                style_titlebar(int(w.native.Handle.ToInt64()), is_dark(self.cfg["theme"]))
+                self._set_win_icon(w)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _card_closed(self):
+        self.card_win = None
+        self.card_req = None
+
+    def card_close(self, delay=0.0):
+        w, self.card_win = self.card_win, None
+        self.card_req = None
+        if w:
+            threading.Timer(delay, w.destroy).start()
 
     # ----- the small "download this file?" window (like IDM)
     def ask(self, req):
@@ -862,6 +1034,11 @@ class Boltly:
             self.last_ext_ping = time.time()
         elif kind == "show":
             self.show()
+        elif kind == "prefetch":
+            self.last_ext_ping = time.time()
+            headers = {h: data[k2] for h, k2 in (("Cookie", "cookies"), ("Referer", "referrer"),
+                                                 ("User-Agent", "user_agent")) if data.get(k2)}
+            self.prefetch(data["url"], headers)
         elif kind == "quit":
             threading.Thread(target=self.quit, daemon=True).start()
         elif kind == "add":
@@ -872,10 +1049,23 @@ class Boltly:
             headers = {h: data[k2] for h, k2 in (("Cookie", "cookies"), ("Referer", "referrer"),
                                                  ("User-Agent", "user_agent")) if data.get(k2)}
             if k == "video" and data.get("choose"):
-                # Download button on a video: open the "Choose quality" card instead of downloading
-                self.choose_headers = {url: headers}   # only the card on screen (kept in memory only)
-                self.pending_choose = url
-                self.show()
+                # Download button on a video: open the "Choose quality" card instead of downloading.
+                # Kept in memory only, for the card on screen.
+                src = str(data.get("src") or "")
+                self.choose_info = {url: {
+                    "headers": headers,
+                    # the file the page plays (used if yt-dlp can't read the post)
+                    "src": src if src.startswith(("http://", "https://")) else "",
+                    "src_headers": {h: v for h, v in (("Cookie", data.get("src_cookies")), ("Referer", url),
+                                                      ("User-Agent", data.get("user_agent"))) if v},
+                    "title": str(data.get("page_title") or "")[:200], "poster": str(data.get("poster") or ""),
+                    # video streams (.m3u8 / .mpd) the tab played: for sites yt-dlp can't read
+                    "streams": [s for s in (data.get("streams") or [])[:4]
+                                if isinstance(s, str) and s.startswith(("http://", "https://"))],
+                    "stream_headers": {h: v for h, v in (("Referer", url), ("User-Agent", data.get("user_agent")))
+                                       if v}}}
+                self.prefetch(url, headers)
+                self.open_card(url)
             elif k == "video" or (k == "auto" and is_youtube(url)):
                 self.request_add({"url": url, "quality": data.get("quality") or None,
                                   "playlist": bool(data.get("playlist")), "kind": "yt",
@@ -948,13 +1138,13 @@ class Boltly:
             self.show()
         self.boot_used = True
 
-    def _set_win_icon(self):
+    def _set_win_icon(self, window=None):
         try:
             import clr
             clr.AddReference("System.Drawing")
             from System import Action
             from System.Drawing import Icon
-            form = self.window.native
+            form = (window or self.window).native
             form.Invoke(Action(lambda: setattr(form, "Icon", Icon(ICON_ICO))))
         except Exception:  # noqa: BLE001
             pass
@@ -964,18 +1154,21 @@ class Boltly:
             return
         self.visible = True
         plat.mac_dock(True)           # macOS: Dock icon back while the window is open
+
+        def poke():
+            # the hidden page's timers were slowed down: look for news (the quality card) now
+            try:
+                self.window.evaluate_js("window.__pollNow && window.__pollNow()")
+            except Exception:  # noqa: BLE001
+                pass
+        threading.Thread(target=poke, daemon=True).start()
         self.window.show()
         self.window.restore()
         h = self.hwnd()
         if h:
             u = ctypes.windll.user32
             u.ShowWindow(h, 9)          # SW_RESTORE
-            # Windows only lets the app that has the keyboard bring a window to the front; when the
-            # request comes from the browser (YouTube button) a tap of Alt lifts that lock.
-            u.keybd_event(0x12, 0, 0, 0)          # Alt down
-            u.SetForegroundWindow(h)
-            u.keybd_event(0x12, 0, 2, 0)          # Alt up
-            u.BringWindowToTop(h)
+            plat.bring_to_front(h)
 
     def on_closing(self):
         if self.quitting:
@@ -1010,6 +1203,14 @@ class Boltly:
                 pass
         if self.server:
             threading.Thread(target=self.server.shutdown, daemon=True).start()
+        # the small windows too, or they keep Boltly running after Quit
+        for w in (self.card_win, self.ask_win):
+            if w:
+                try:
+                    w.destroy()
+                except Exception:  # noqa: BLE001
+                    pass
+        self.card_win = self.ask_win = None
         try:
             self.window.destroy()
         except Exception:  # noqa: BLE001

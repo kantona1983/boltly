@@ -69,6 +69,11 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": "no links"})
             self.server.callback("add_batch", dict(data, items=items[:2000]))
             return self._send(200, {"ok": True, "n": len(items[:2000])})
+        if self.path == "/prefetch":        # the mouse is on a Download button: start reading the video
+            url = str(data.get("url", ""))
+            if url.startswith(("http://", "https://")):
+                self.server.callback("prefetch", data)
+            return self._send(200, {"ok": True})
         if self.path == "/show":
             self.server.callback("show", data)
             return self._send(200, {"ok": True})

@@ -36,6 +36,33 @@ def setup_ssl():
         os.environ.setdefault("CURL_CA_BUNDLE", path)
 
 
+def bring_to_front(hwnd):
+    """Windows: put our window in front even when the request came from another app (the
+    browser's Download button). Windows only lets the app the user is typing in do that, so we
+    briefly join that app's input queue. (No fake key presses: a lone Alt tap puts the window in
+    menu mode and it ignores everything until the next click.)"""
+    if not IS_WIN or not hwnd:
+        return
+    import ctypes
+    u, k = ctypes.windll.user32, ctypes.windll.kernel32
+    u.GetForegroundWindow.restype = ctypes.c_void_p
+    u.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    fg = u.GetForegroundWindow()
+    if fg == hwnd:
+        return
+    fg_thread = u.GetWindowThreadProcessId(fg, None) if fg else 0
+    our_thread = u.GetWindowThreadProcessId(hwnd, None)
+    joined = bool(fg_thread and fg_thread != our_thread and u.AttachThreadInput(fg_thread, our_thread, True))
+    try:
+        u.BringWindowToTop(hwnd)
+        u.SetForegroundWindow(hwnd)
+        u.SetFocus(hwnd) if joined else None
+    finally:
+        if joined:
+            u.AttachThreadInput(fg_thread, our_thread, False)
+    del k
+
+
 def mac_main(fn):
     """macOS: run fn on the main thread (AppKit — menu-bar icon, Dock — only works there)."""
     try:
