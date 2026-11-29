@@ -223,6 +223,15 @@ function matches(t) {
 }
 
 const t_ = (k, p) => t(k, p);
+// a download with its own start time (picked on the card's clock) that hasn't come yet
+const waitsUntil = (t) => t.status === "queued" && t.start_at && t.start_at * 1000 > Date.now();
+function atText(ts) {
+  const d = new Date(ts * 1000), now = new Date();
+  const hm = d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" });
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
+  return d.toDateString() === now.toDateString() ? t("card.at.today", { t: hm })
+    : d.toDateString() === tomorrow.toDateString() ? t("card.at.tomorrow", { t: hm }) : fmtWhen(ts);
+}
 function rowParts(task) {
   const t = task;
   const pct = t.size ? Math.min(100, (t.downloaded / t.size) * 100) : 0;
@@ -232,6 +241,7 @@ function rowParts(task) {
   else if (t.status === "error") meta = t.code === "expired" ? t_("m.expired") : t.code === "novideo" ? t_("m.novideo")
     : t.code === "login" ? t_("m.login") : (t.error || t_("m.failed"));
   else if (t.status === "paused") meta = t.size ? of() : t_("m.paused");
+  else if (t.status === "queued" && waitsUntil(t)) meta = t_("chip.at", { t: atText(t.start_at) });
   else if (t.status === "queued") meta = t.size ? of() : t_("m.queue");
   else if (!t.size && !t.downloaded) meta = t.kind === "yt" ? t_("m.info") : t_("m.connecting");
   else {
@@ -239,7 +249,8 @@ function rowParts(task) {
     if (t.kind === "http" && !t.resumable) p.push(t_("m.noresume"));
     meta = p.filter(Boolean).join(" · ");
   }
-  const primary = ["downloading", "queued"].includes(t.status) ? ["pause", t_("a.pause")]
+  const primary = waitsUntil(t) ? ["play", t_("a.startnow")]           // waiting for its time
+    : ["downloading", "queued"].includes(t.status) ? ["pause", t_("a.pause")]
     : t.status === "done" ? ["open", t_("a.open")]
     : t.status === "error" ? (t.code === "expired" ? ["link", t_("a.relink")] : ["retry", t_("a.retry")]) : ["play", t_("a.resume")];
   // columns: size, speed + time left
@@ -279,7 +290,7 @@ function updateRow(rec, task) {
   const t = task;
   const p = rowParts(t);
   const sig = [t.status, t.title, p.meta, p.pctText, Math.round(p.pct * 10), t.thumb, t.cat, selected.has(t.id),
-               t.queue, t.hash_ok, t.code, p.sizeText, p.speedText, p.etaText].join("|");
+               t.queue, t.hash_ok, t.code, p.sizeText, p.speedText, p.etaText, t.start_at, waitsUntil(t)].join("|");
   if (rec.sig === sig) return;
   rec.sig = sig;
   const el = rec.el;
@@ -296,10 +307,13 @@ function updateRow(rec, task) {
   title.textContent = t.title; title.title = t.title;
   el.querySelector(".status").textContent = t_("st." + t.status);
   const chip = el.querySelector(".xchip");
-  const ck = t.hash_ok === true ? "ok" : t.hash_ok === false ? "bad" : (t.queue === "scheduled" && t.status !== "done") ? "scheduled"
+  const ck = t.hash_ok === true ? "ok" : t.hash_ok === false ? "bad" : waitsUntil(t) ? "at"
+    : (t.queue === "scheduled" && t.status !== "done") ? "scheduled"
     : (t.status === "done" && t.code === "nosubs") ? "nosubs" : "";
   chip.hidden = !ck;
-  if (ck) { chip.className = "xchip " + ck; chip.innerHTML = svg(ck === "scheduled" ? "clock" : ck === "ok" ? "shield" : ck === "nosubs" ? "info" : "failed") + t_("chip." + ck);
+  if (ck) { chip.className = "xchip " + (ck === "at" ? "scheduled" : ck);
+    chip.innerHTML = svg(ck === "scheduled" || ck === "at" ? "clock" : ck === "ok" ? "shield" : ck === "nosubs" ? "info" : "failed")
+      + (ck === "at" ? esc(new Date(t.start_at * 1000).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" })) : t_("chip." + ck));
     if (ck === "nosubs") chip.title = t_("chip.nosubs.h"); }
   el.draggable = !sortBy.key;          // your own order can be changed only when the list isn't sorted
   const m = el.querySelector(".m"); m.textContent = p.meta; m.title = p.meta;

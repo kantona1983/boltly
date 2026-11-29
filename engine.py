@@ -176,7 +176,8 @@ class Task:
     FIELDS = ("id", "kind", "url", "title", "dest_dir", "filename", "status", "size",
               "downloaded", "segments", "resumable", "error", "quality", "added",
               "headers", "name_hint", "finished", "thumb", "queue", "container",
-              "subs_lang", "subs_embed", "expected_hash", "hash_ok", "sort", "error_code", "limit")
+              "subs_lang", "subs_embed", "expected_hash", "hash_ok", "sort", "error_code", "limit",
+              "start_at")
 
     def __init__(self, **kw):
         self.id = kw.get("id") or uuid.uuid4().hex[:12]
@@ -198,6 +199,7 @@ class Task:
         self.finished = kw.get("finished", 0)
         self.thumb = kw.get("thumb") or youtube_thumb(self.url)   # picture shown in the list
         self.queue = kw.get("queue", "main")          # "main" (starts now) or "scheduled"
+        self.start_at = kw.get("start_at", 0) or 0    # its own start time (unix time), 0 = whenever
         self.container = kw.get("container", "")      # video: mp4/webm, audio: mp3/m4a
         self.subs_lang = kw.get("subs_lang", "")      # subtitles language code, "" = none
         self.subs_embed = kw.get("subs_embed", True)
@@ -347,7 +349,12 @@ class Manager:
                 t.status = PAUSED
 
     def resume(self, t):
+        if t.status == QUEUED and t.start_at:          # waiting for its time: start it now
+            t.start_at = 0
+            self.save()
+            return
         if t.status in (PAUSED, ERROR):
+            t.start_at = 0                               # started by hand: no more waiting
             t.error = ""
             if t.error_code in ("novideo", "login"):
                 t.error_code = ""
@@ -393,7 +400,8 @@ class Manager:
                     if len(active) >= self.max_parallel:
                         break
                     if t.status == QUEUED and t.id not in self.workers and \
-                            not (t.queue == "scheduled" and self.hold_scheduled):
+                            not (t.queue == "scheduled" and self.hold_scheduled) and \
+                            not (t.start_at and t.start_at > time.time()):     # waits for its time
                         self._start(t)
                         active.append(t)
             now = time.time()
@@ -562,8 +570,15 @@ def _probe(t):
 def _run_http(mgr, t):
     os.makedirs(t.dest_dir, exist_ok=True)
     if t.kind == "auto":
-        from ytdl import site_supported
-        t.kind = "yt" if site_supported(t.url) else "http"
+        # A link to a file (…/setup.exe, …/movie.mp4): download it at once. Only pages are
+        # checked against yt-dlp's list of video sites (loading that list takes a second).
+        ext = os.path.splitext(urllib.parse.urlparse(t.url).path)[1].lower().lstrip(".")
+        page = not ext or ext in ("html", "htm", "php", "asp", "aspx", "jsp", "cfm")
+        if page:
+            from ytdl import site_supported
+            t.kind = "yt" if site_supported(t.url) else "http"
+        else:
+            t.kind = "http"
         if t.kind == "yt":
             return _run_yt(mgr, t)
     if not t.filename:

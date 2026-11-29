@@ -136,7 +136,7 @@ class Api:
                         "error": t.error, "thumb": t.thumb, "resumable": t.resumable,
                         "finished": t.finished, "cat": category(t), "queue": t.queue,
                         "code": t.error_code, "hash_ok": t.hash_ok, "container": t.container,
-                        "kind_http": t.kind == "http"})
+                        "kind_http": t.kind == "http", "start_at": t.start_at})
         toasts, a.toasts = a.toasts, []
         clip, a.pending_clip = a.pending_clip, ""
         opened, a.pending_open = a.pending_open, ""
@@ -223,7 +223,8 @@ class Api:
                 name = engine.safe_name(info.get("title") or "video")
                 return self._app.request_add({"url": info["src"], "kind": "http", "headers": info["src_headers"],
                                               "name_hint": name if name.lower().endswith(".mp4") else name + ".mp4",
-                                              "title": info.get("title") or "", "queue": o.get("queue")})
+                                              "title": info.get("title") or "", "queue": o.get("queue"),
+                                              "start_at": o.get("start_at") or 0})
             o["kind"] = "yt"
             o["headers"] = info.get("headers") or {}
             if info.get("stream"):                # the page's stream: download that, named after the page
@@ -690,13 +691,23 @@ class Boltly:
         return dest
 
     def add(self, url, quality=None, playlist=True, kind=None, headers=None, name_hint="", title="",
-            container="", subs_lang=None, subs_embed=None, queue=None, limit=None, dest_dir=None):
+            container="", subs_lang=None, subs_embed=None, queue=None, limit=None, dest_dir=None,
+            start_at=0):
         quality = quality or self.cfg["quality"]
         audio = quality in ytdl.AUDIO or container in ("mp3", "m4a")
         extra = {"container": container or "",
                  "subs_lang": self.cfg["subs_lang"] if subs_lang is None else subs_lang,
                  "subs_embed": self.cfg["subs_embed"] if subs_embed is None else bool(subs_embed),
                  "queue": queue or self.cfg["default_queue"]}
+        try:                                      # its own start time (the card's clock)
+            start_at = float(start_at or 0)
+        except (TypeError, ValueError):
+            start_at = 0
+        if start_at > time.time():
+            extra["start_at"] = start_at
+            extra["queue"] = "main"               # waits for its own time, not the schedule
+        if extra["queue"] == "scheduled":
+            self._ensure_schedule()               # before adding, so it can't start right away
         yt = kind == "yt" or (kind != "http" and is_youtube(url))
         if yt and (ytdl.is_channel_url(url) or (playlist and ytdl.is_playlist_url(url))):
             self.toast("toast.playlist")
@@ -712,7 +723,24 @@ class Boltly:
             extra["sort"] = bool(self.cfg["sort_folders"]) and not dest_dir
         t = self.mgr.add(url, dest, quality, title=title, kind=kind, headers=headers,
                          name_hint=name_hint, **extra)
-        self.toast("toast.added", title=t.title if t.title != url else url[:90])
+        shown = t.title if t.title != url else url[:90]
+        if t.start_at:
+            self.toast("toast.added.at", "info", title=shown, t=time.strftime("%H:%M", time.localtime(t.start_at)))
+        elif t.queue == "scheduled" and self.mgr.hold_scheduled:
+            self.toast("toast.added.sched", "info", title=shown, t=self.cfg["schedule_start"])
+        else:
+            self.toast("toast.added", title=shown)
+
+    def _ensure_schedule(self):
+        """Something was added "On schedule" while the schedule is off: such downloads would
+        start at once (the schedule only holds them while it's on). Turn it on with its hours
+        and say so."""
+        if self.cfg["schedule_on"]:
+            return
+        self.cfg["schedule_on"] = True
+        self.cfg.save()
+        self.apply_schedule()
+        self.toast("toast.sched.on", "info", a=self.cfg["schedule_start"], b=self.cfg["schedule_end"])
 
     def _add_playlist(self, url, dest, quality, extra, limit=0):
         try:
@@ -750,7 +778,11 @@ class Boltly:
                          "thumb": info.get("poster") or engine.youtube_thumb(url),
                          "site": urllib.parse.urlparse(url).netloc.removeprefix("www."),
                          "lang": i18n.current, "theme": "light" if not is_dark(self.cfg["theme"]) else "dark",
-                         "queue": self.cfg["default_queue"], "subs_lang": self.cfg["subs_lang"]}
+                         "queue": self.cfg["default_queue"], "subs_lang": self.cfg["subs_lang"],
+                         # the card says when "On schedule" downloads start
+                         "sched": {"on": bool(self.cfg["schedule_on"]), "a": self.cfg["schedule_start"],
+                                   "b": self.cfg["schedule_end"],
+                                   "now": self._in_window(self.cfg["schedule_start"], self.cfg["schedule_end"])}}
         if self.card_win is not None:             # already open: switch it to this video now
             w = self.card_win
 

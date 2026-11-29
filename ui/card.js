@@ -42,6 +42,7 @@ function head(title, thumb, meta) {
 
 async function load(c) {
   cur = c; info = null;
+  schedNote();
   $("c-site").textContent = c.site || "";
   $("v-note").textContent = "";
   $("v-go").disabled = true;
@@ -94,12 +95,70 @@ async function download() {
   if (!cur || !info || info.__for !== cur.url) return;      // still loading the new video
   const video = sel.type === "mp4" || sel.type === "webm";
   const quality = video ? sel.q : sel.type === "mp3" ? "Audio (MP3)" : "Audio (M4A)";
+  const startAt = when === "at" ? nextAt(pickedTime()) : 0;
   $("v-go").disabled = true;
   await api().card_download(cur.url, quality, {
     container: sel.type, subs_lang: video && $("v-subs") ? $("v-subs").value : "",
-    subs_embed: $("v-embed") ? $("v-embed").checked : true, queue: $("queue").value });
-  $("v-body").innerHTML = `<div class="c-done"><svg class="i" viewBox="0 0 24 24">${ICONS.done}</svg>${esc(t("card.added"))}</div>`;
+    subs_embed: $("v-embed") ? $("v-embed").checked : true, queue: "main", start_at: startAt });
+  const done = startAt ? t("card.added.at", { t: whenText(startAt) }) : t("card.added");
+  $("v-body").innerHTML = `<div class="c-done"><svg class="i" viewBox="0 0 24 24">${ICONS.done}</svg>${esc(done)}</div>`;
   cur = null;
+}
+
+// "At a time": the next time the clock shows the hour and minute picked (today, else tomorrow)
+let when = "now";
+function nextAt(hhmm) {
+  const [h, m] = (hhmm || "").split(":").map(Number);
+  if (isNaN(h) || isNaN(m)) return 0;
+  const d = new Date(); d.setHours(h, m, 0, 0);
+  // a time still to come (or this very minute) is today; one already gone is tomorrow
+  if (d.getTime() < Date.now() - 59000) d.setDate(d.getDate() + 1);
+  return d.getTime() / 1000;
+}
+const hm = (ts) => new Date(ts * 1000).toLocaleTimeString(LANG === "ar" ? "ar-EG-u-nu-latn" : undefined, { hour: "2-digit", minute: "2-digit" });
+function whenText(ts) {
+  const d = new Date(ts * 1000), today = new Date();
+  return t(d.toDateString() === today.toDateString() ? "card.at.today" : "card.at.tomorrow", { t: hm(ts) });
+}
+// The clock: hour 1–12, minute 00–59, AM / PM. pickedTime() gives "HH:MM" (0–23 h).
+let ampm = "am";
+function buildClock() {
+  $("c-h").innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("");
+  $("c-m").innerHTML = Array.from({ length: 60 }, (_, i) => `<option value="${i}">${String(i).padStart(2, "0")}</option>`).join("");
+  document.querySelectorAll("#c-ap button").forEach((b) => b.addEventListener("click", () => { setAmPm(b.dataset.v); schedNote(); }));
+  $("c-h").addEventListener("change", schedNote);
+  $("c-m").addEventListener("change", schedNote);
+}
+function setAmPm(v) {
+  ampm = v;
+  document.querySelectorAll("#c-ap button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+}
+function setClock(h24, m) {                       // shows a 0–23 hour as 1–12 + AM/PM
+  $("c-h").value = String(h24 % 12 === 0 ? 12 : h24 % 12);
+  $("c-m").value = String(m);
+  setAmPm(h24 < 12 ? "am" : "pm");
+}
+function pickedTime() {
+  let h = +$("c-h").value % 12;                   // 12 AM = 0, 12 PM = 12
+  if (ampm === "pm") h += 12;
+  return String(h).padStart(2, "0") + ":" + String(+$("c-m").value).padStart(2, "0");
+}
+let clockSet = false;
+function setWhen(v) {
+  when = v;
+  document.querySelectorAll("#c-when button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  $("c-time").hidden = v !== "at";
+  if (v === "at" && !clockSet) {                  // start at the next full hour
+    clockSet = true;
+    const d = new Date(Date.now() + 3600 * 1000);
+    setClock(d.getHours(), 0);
+  }
+  schedNote();
+}
+function schedNote() {
+  const el = $("c-sched");
+  const ts = when === "at" ? nextAt(pickedTime()) : 0;
+  el.textContent = ts ? t("card.at.note", { t: whenText(ts) }) : "";
 }
 
 // another Download click while this window is open: show that video instead (Python calls
@@ -122,7 +181,6 @@ async function start() {
   LANG = (c && c.lang) || "en";
   document.documentElement.dataset.theme = (c && c.theme) || "dark";
   apply();
-  $("queue").value = (c && c.queue) || "main";
   $("card").classList.add("ready");
   if (c) { shown = c.token; load(c); }
   $("v-body").addEventListener("click", (e) => {
@@ -140,6 +198,8 @@ async function start() {
     if (opt) { sel.q = opt.dataset.q; render(); }
   });
   $("v-go").addEventListener("click", download);
+  document.querySelectorAll("#c-when button").forEach((b) => b.addEventListener("click", () => setWhen(b.dataset.v)));
+  buildClock();
   $("c-cancel").addEventListener("click", () => api().card_close());
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") api().card_close();

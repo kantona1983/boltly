@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.2
+- **Pick the time each download starts.** On the quality card choose **At a time…**, set the hour and minute on the clock and press Download: it goes in the list now and starts by itself at that time (today, or tomorrow if that time has passed). The list shows when it starts, and **Start now** starts it early.
+- **"On schedule" really waits.** A download added On schedule while the schedule was off started at once (the schedule only holds downloads while it's on). Boltly now turns the schedule on with its hours and says so.
+- The quality card says when an On schedule download will start, and confirms it after Download.
+- A link to a file pasted in Boltly starts at once again (it waited a second or two while Boltly checked whether it was a video site).
+
 ## 1.6.1
 - **The quality card has its own small window.** The Download button on a video in the browser opens it on top of the browser; the main Boltly window stays where it is. It closes by itself after Download.
 - **The Download button opens the card on the first click.** When Boltly was hidden next to the clock, the window came up but the card only appeared after another click (the trick used to bring the window to the front put it in menu mode). Fixed, and the window looks for the card the moment it shows.

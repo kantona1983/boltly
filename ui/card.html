@@ -23,6 +23,23 @@
   .c-foot { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
   .c-foot .v-note { margin-inline-end: auto; }
   .c-foot .queue { margin-inline-end: auto; }
+  .c-foot { flex-wrap: wrap; row-gap: 10px; }
+  /* "Start now / At a time…" and the clock: a row of their own above the buttons */
+  .when { display: flex; align-items: center; gap: 10px; flex-basis: 100%; }
+  .when .seg button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .c-foot .v-note:empty { display: none; }
+  .c-foot .btn { margin-inline-start: auto; }
+  .c-foot .btn + .btn-primary { margin-inline-start: 0; }
+  .when .seg svg { width: 14px; height: 14px; }
+  .c-time { display: flex; align-items: center; gap: 4px; }
+  .c-time[hidden] { display: none; }
+  .c-time .select select { min-width: 58px; padding-inline: 10px 26px; font-weight: 700; }
+  .c-time .select svg { inset-inline-end: 7px; width: 13px; }
+  .c-time .colon { font-weight: 700; color: var(--text-2); }
+  .c-time .seg { margin-inline-start: 4px; }
+  .c-time .seg button { padding: 0 10px; }
+  .c-sched { color: var(--accent); font-size: 12.5px; font-weight: 600; }
+  .c-sched:empty { display: none; }
   .c-done { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%;
             color: var(--text-2); font-size: 14px; }
   .c-done svg { width: 40px; height: 40px; color: var(--green); }
@@ -36,9 +53,19 @@
     <span class="site" id="c-site" dir="ltr"></span>
   </div>
   <div class="c-body" id="v-body"></div>
+  <div class="c-sched" id="c-sched"></div>
   <div class="c-foot">
-    <label class="chip-btn queue-pick queue" data-i18n-title="queue.title"><svg class="i" data-i="clock"></svg>
-      <select id="queue"><option value="main" data-i18n="queue.main"></option><option value="scheduled" data-i18n="queue.scheduled"></option></select></label>
+    <div class="when">
+      <div class="seg" id="c-when"><button data-v="now" class="on" data-i18n="card.now"></button>
+        <button data-v="at"><svg class="i" data-i="clock"></svg><span data-i18n="card.at"></span></button></div>
+      <!-- hour 1–12, minute, AM/PM (not the browser's time box, which can show 0–23) -->
+      <div class="c-time" id="c-time" hidden dir="ltr">
+        <div class="select sm"><select id="c-h"></select><svg class="i" data-i="chev"></svg></div>
+        <span class="colon">:</span>
+        <div class="select sm"><select id="c-m"></select><svg class="i" data-i="chev"></svg></div>
+        <div class="seg" id="c-ap"><button data-v="am" data-i18n="time.am"></button><button data-v="pm" data-i18n="time.pm"></button></div>
+      </div>
+    </div>
     <span class="v-note" id="v-note"></span>
     <button class="btn" id="c-cancel" data-i18n="d.cancel"></button>
     <button class="btn-primary sm" id="v-go"><svg class="i" data-i="bolt"></svg><span data-i18n="v.download"></span></button>
