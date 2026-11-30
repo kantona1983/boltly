@@ -93,4 +93,9 @@ jobs:
           cd out
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --title "Boltly ${GITHUB_REF_NAME#v}" --notes-file ../notes.md
+          # a re-run (or a re-pushed tag) adds the missing files to the release that is already there
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --title "Boltly ${GITHUB_REF_NAME#v}" --notes-file ../notes.md
+          fi
