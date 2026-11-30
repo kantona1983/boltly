@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.4
+- **No more downloads that sit at 100 %.** After a video's last byte, Boltly still joins the picture and the sound and adds the cover and subtitles: the list now says which step it is on ("Joining video and audio…") with a moving bar.
+- The video you're watching keeps playing when you press **Download** on it.
+- **Download whole playlist** only shows when the link is a playlist. Switched off, a box lists every video of the playlist (picture, title, length) to tick the ones you want, with Select all, a search and the quality; they go into one folder named after the playlist.
+- The same video in another form (MP3 of an MP4, another quality, WebM) is no longer called "already downloaded".
+- The percentage shows the whole time a video downloads (the moving bar is only for the steps after it).
+
 ## 1.6.3
 - **A new, professional Windows installer**: Windows 11 look that follows your light / dark mode, Boltly's own pictures, and English or Arabic picked from your Windows language.
 - The setup file and Windows' Installed apps now show the version, publisher, copyright and links to the website, support and updates.

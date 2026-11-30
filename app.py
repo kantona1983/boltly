@@ -136,7 +136,8 @@ class Api:
                         "error": t.error, "thumb": t.thumb, "resumable": t.resumable,
                         "finished": t.finished, "cat": category(t), "queue": t.queue,
                         "code": t.error_code, "hash_ok": t.hash_ok, "container": t.container,
-                        "kind_http": t.kind == "http", "start_at": t.start_at})
+                        "kind_http": t.kind == "http", "start_at": t.start_at,
+                        "phase": t.phase if t.status == RUNNING else ""})
         toasts, a.toasts = a.toasts, []
         clip, a.pending_clip = a.pending_clip, ""
         opened, a.pending_open = a.pending_open, ""
@@ -235,6 +236,33 @@ class Api:
 
     def video_info(self, url):
         return self._app.video_info(url)
+
+    # the "choose videos" box for a playlist link (whole playlist switched off)
+    def playlist_items(self, url):
+        try:
+            return {"ok": True, **ytdl.playlist_items(url)}
+        except Exception as e:  # noqa: BLE001
+            code, msg = ytdl.friendly_error(e)
+            return {"ok": False, "code": code, "msg": msg[:300]}
+
+    def add_picked(self, items, quality, playlist_title="", opts=None):
+        """The videos ticked in the box, into one folder named after the playlist."""
+        a = self._app
+        o = dict(opts or {})
+        audio = (quality or "") in ytdl.AUDIO
+        folder = os.path.join(a._dest("music" if audio else "video"), engine.safe_name(playlist_title)) \
+            if playlist_title else None
+        n = 0
+        for it in items or []:
+            url = str(it.get("url") or "")
+            if not url.startswith(("http://", "https://")):
+                continue
+            a.request_add({"url": url, "quality": quality, "playlist": False, "kind": "yt",
+                           "title": str(it.get("title") or "")[:300], "dest_dir": folder,
+                           "queue": o.get("queue"), "skip_dups": True})
+            n += 1
+        a.toast("toast.picked", "ok", n=n, title=playlist_title or "")
+        return n
 
     # the small "Choose quality" window
     def card_next(self):
@@ -592,7 +620,10 @@ class Boltly:
         many = is_youtube(url) and (ytdl.is_channel_url(url) or
                                     (req.get("playlist") and ytdl.is_playlist_url(url)))
         if not req.get("force") and not many:
-            old = self.mgr.find_duplicate(url)
+            # a video counts as a repeat only in the same form (MP3 of an MP4 isn't one)
+            video = is_youtube(url) or req.get("kind") == "yt"
+            old = self.mgr.find_duplicate(url, quality=(req.get("quality") or self.cfg["quality"]) if video else None,
+                                          container=req.get("container") if video else None)
             if old and req.get("skip_dups"):
                 return {"skipped": True}
             if old:
@@ -717,7 +748,7 @@ class Boltly:
                              daemon=True).start()
             return
         if yt or kind == "yt":
-            dest = self._dest("music" if audio else "video")
+            dest = dest_dir or self._dest("music" if audio else "video")
         else:
             dest = dest_dir or self.cfg["download_dir"]
             extra["sort"] = bool(self.cfg["sort_folders"]) and not dest_dir

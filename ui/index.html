@@ -375,6 +375,29 @@
   </div>
 </div>
 
+<!-- playlist: pick the videos to download -->
+<div class="scrim" id="plpick">
+  <div class="sheet del-sheet pick-sheet">
+    <div class="sheet-head">
+      <div class="del-icon info-icon"><svg class="i" data-i="video"></svg></div>
+      <div><h2 data-i18n="pl.title"></h2><p id="pl-sub"></p></div>
+      <button class="icon-btn" data-close><svg class="i" data-i="x"></svg></button>
+    </div>
+    <div class="del-bar">
+      <label class="check pick"><input type="checkbox" id="pl-all"><i></i><span data-i18n="d.all"></span></label>
+      <div class="search del-search"><svg class="i" data-i="search"></svg><input id="pl-search" data-i18n-ph="d.filter" spellcheck="false"></div>
+      <span class="del-count" id="pl-count"></span>
+    </div>
+    <div class="del-list" id="pl-list"></div>
+    <div class="sheet-foot del-foot">
+      <div class="select sm"><select id="pl-q"></select><svg class="i" data-i="chev"></svg></div>
+      <span class="pl-gap"></span>
+      <button class="btn" data-close data-i18n="d.cancel"></button>
+      <button class="btn-primary sm" id="pl-go"><svg class="i" data-i="bolt"></svg><span id="pl-go-t"></span></button>
+    </div>
+  </div>
+</div>
+
 <!-- delete: pick several downloads -->
 <div class="scrim" id="delete">
   <div class="sheet del-sheet">

@@ -120,8 +120,6 @@
 
   function choose() {
     closeMenu();
-    const v = player && player.querySelector("video");
-    if (v && !v.paused) v.pause();               // you're picking a download, not watching
     B.runtime.sendMessage({ type: "choose", url: location.href })
       .catch(() => null)
       .then((r) => toast(r && r.ok ? "Choose the quality in Boltly ⚡" : "Boltly is not running"));

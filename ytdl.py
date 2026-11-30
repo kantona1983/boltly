@@ -121,6 +121,37 @@ def _channel_videos_url(url):
     return urllib.parse.urlunparse(p._replace(path=path))
 
 
+def playlist_items(url, limit=0):
+    """Every video of a playlist for the "choose videos" box:
+    {"title", "items": [{"url", "id", "title", "duration", "thumb"}, ...]}."""
+    opts = _base_opts()
+    opts.update({"extract_flat": "in_playlist", "noplaylist": False})
+    if limit:
+        opts["playlistend"] = int(limit)
+    if is_channel_url(url):
+        url = _channel_videos_url(url)
+    import yt_dlp
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+    items = []
+    for e in info.get("entries") or []:
+        if not e:
+            continue
+        vid = e.get("id") or ""
+        vurl = e.get("url") or e.get("webpage_url") or ""
+        if vurl and not vurl.startswith("http"):
+            vurl = f"https://www.youtube.com/watch?v={vid}"
+        if not vurl:
+            continue
+        thumbs = e.get("thumbnails") or []
+        thumb = (min(thumbs, key=lambda x: abs((x.get("width") or 320) - 320)).get("url") if thumbs else "") \
+            or (f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg" if vid and "youtube" in vurl else "")
+        items.append({"url": vurl, "id": vid, "title": e.get("title") or vurl,
+                      "duration": e.get("duration") or 0, "thumb": thumb})
+    title = info.get("title") or info.get("channel") or info.get("uploader") or "Playlist"
+    return {"title": re.sub(r"\s*-\s*Videos$", "", title), "items": items}
+
+
 def expand_playlist(url, limit=0):
     """Return (title, [(video_url, title), ...]) for a playlist or a channel (newest first).
     limit: only the first N videos (0 = all)."""
@@ -253,6 +284,7 @@ def download_video(mgr, t):
         if not t.thumb:  # non-YouTube sites: take the picture yt-dlp found
             t.thumb = (d.get("info_dict") or {}).get("thumbnail") or ""
         if d["status"] == "downloading":
+            t.phase = ""             # bytes are coming in: it's downloading (show the percentage)
             cur = d.get("downloaded_bytes") or 0
             got = state["done"] + cur
             if state["expected"]:
@@ -276,6 +308,22 @@ def download_video(mgr, t):
             state["done"] += d.get("total_bytes") or d.get("downloaded_bytes") or 0
             state["size"] = max(state["size"], state["done"])
             t.downloaded, t.size = state["done"], state["size"]
+            # every expected part is here: what's left is putting them together. (Not when the
+            # total isn't known up front: then the next part may still be on its way.)
+            if state["expected"] and t.downloaded >= state["expected"]:
+                t.phase = "finish"
+
+    # After the last byte, ffmpeg still has work (joining video + audio, MP3, cover, subtitles):
+    # say so, instead of a download that sits at 100 %.
+    # only the steps that run after the whole download (yt-dlp also runs small "fixup" and
+    # "move files" steps between the parts: those must not hide the percentage)
+    PHASES = {"Merger": "merge", "FFmpegMerger": "merge", "ExtractAudio": "audio", "FFmpegExtractAudio": "audio",
+              "EmbedThumbnail": "cover", "FFmpegEmbedSubtitle": "subs", "EmbedSubtitle": "subs",
+              "FFmpegMetadata": "meta", "Metadata": "meta"}
+
+    def pp_hook(d):
+        if d.get("status") == "started" and (d.get("postprocessor") or "") in PHASES:
+            t.phase = PHASES[d["postprocessor"]]
 
     opts = _base_opts(t.headers)
     has_ffmpeg = "ffmpeg_location" in opts
@@ -292,7 +340,9 @@ def download_video(mgr, t):
         "outtmpl": os.path.join(t.dest_dir, name),
         "noplaylist": True,
         "progress_hooks": [hook],
+        "postprocessor_hooks": [pp_hook],
     })
+    t.phase = ""
     base = dict(opts)
     want_subs = bool(t.subs_lang) and not audio
     opts = _with_post(base, t, audio, has_ffmpeg, subs=want_subs)

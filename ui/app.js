@@ -241,6 +241,7 @@ function rowParts(task) {
   else if (t.status === "error") meta = t.code === "expired" ? t_("m.expired") : t.code === "novideo" ? t_("m.novideo")
     : t.code === "login" ? t_("m.login") : (t.error || t_("m.failed"));
   else if (t.status === "paused") meta = t.size ? of() : t_("m.paused");
+  else if (t.status === "downloading" && t.phase) meta = t_("m.phase." + t.phase);   // ffmpeg's turn
   else if (t.status === "queued" && waitsUntil(t)) meta = t_("chip.at", { t: atText(t.start_at) });
   else if (t.status === "queued") meta = t.size ? of() : t_("m.queue");
   else if (!t.size && !t.downloaded) meta = t.kind === "yt" ? t_("m.info") : t_("m.connecting");
@@ -255,11 +256,11 @@ function rowParts(task) {
     : t.status === "error" ? (t.code === "expired" ? ["link", t_("a.relink")] : ["retry", t_("a.retry")]) : ["play", t_("a.resume")];
   // columns: size, speed + time left
   const sizeText = t.size ? fmtSize(t.size) : (t.status === "done" && t.downloaded ? fmtSize(t.downloaded) : "—");
-  const running = t.status === "downloading" && t.speed;
+  const running = t.status === "downloading" && t.speed && !t.phase;
   const speedText = running ? perSec(t.speed) : "";
   const etaText = running && t.size ? fmtEta((t.size - t.downloaded) / t.speed) : "";
   return { pct, meta, primary, sizeText, speedText, etaText,
-           pctText: t.status === "done" ? "" : (t.size ? `${Math.floor(pct)}%` : "") };
+           pctText: t.status === "done" || t.phase ? "" : (t.size ? `${Math.floor(pct)}%` : "") };
 }
 
 function makeRow(task) {
@@ -290,11 +291,12 @@ function updateRow(rec, task) {
   const t = task;
   const p = rowParts(t);
   const sig = [t.status, t.title, p.meta, p.pctText, Math.round(p.pct * 10), t.thumb, t.cat, selected.has(t.id),
-               t.queue, t.hash_ok, t.code, p.sizeText, p.speedText, p.etaText, t.start_at, waitsUntil(t)].join("|");
+               t.queue, t.hash_ok, t.code, p.sizeText, p.speedText, p.etaText, t.start_at, waitsUntil(t), t.phase].join("|");
   if (rec.sig === sig) return;
   rec.sig = sig;
   const el = rec.el;
-  const indet = t.status === "downloading" && !t.size;   // size not known yet: moving bar
+  // size not known yet, or ffmpeg putting the video together after the download: moving bar
+  const indet = t.status === "downloading" && (!t.size || !!t.phase);
   const nobar = (t.status === "error" || t.status === "queued") && !p.pct;   // nothing downloaded yet: no empty bar
   el.className = `row st-${t.status}${indet ? " indet" : ""}${nobar ? " nobar" : ""}${selected.has(t.id) ? " sel" : ""}`;
   const thumb = el.querySelector(".thumb");
@@ -509,7 +511,7 @@ async function poll() {
     render();
     updateChrome(st);
     (st.toasts || []).forEach(([kind, key, params]) => toast(t(key, params || {}), kind));
-    if (st.clip && document.activeElement !== $("url")) { $("url").value = st.clip; toast(t("toast.clip"), "info"); }
+    if (st.clip && document.activeElement !== $("url")) { $("url").value = st.clip; $("url").dispatchEvent(new Event("input")); toast(t("toast.clip"), "info"); }
     if (st.open) openSheet(st.open);
     if (st.choose) { closeSheets(); openChooser(st.choose.url || st.choose, st.choose); }
     handleExtras(st);
@@ -533,9 +535,14 @@ async function addUrl(url) {
   url = (url ?? $("url").value).trim();
   if (!url) { $("url").focus(); return; }
   if (!/^https?:\/\//i.test(url)) { toast(t("toast.badurl"), "err"); return; }
-  $("url").value = "";
+  $("url").value = ""; $("url").dispatchEvent(new Event("input"));
   const q = $("quality").value;
   if (isChannel(url)) { openChannel(url, q === "__choose" ? "Best" : q); return; }
+  // a playlist link with "Download whole playlist" switched off: pick the videos
+  const isList = /[?&]list=|\/playlist\b/i.test(url);
+  if (isList && !$("playlist").checked) { openPlaylistPicker(url, q); return; }
+  // the whole playlist: one quality for every video ("Choose quality" is for a single video)
+  if (isList && q === "__choose") { await API.add(url, "Best", true, { queue: $("queue").value }); scrollToEnd = true; return; }
   if (q === "__choose") { openChooser(url); return; }
   await API.add(url, q, $("playlist").checked, { queue: $("queue").value });
   scrollToEnd = true;
@@ -846,7 +853,7 @@ function bindDrag() {
 }
 
 function bindNewDialogs() {
-  bindChooser(); bindDrag(); bindCols();
+  bindChooser(); bindDrag(); bindCols(); bindPicker();
   $("c-opts").addEventListener("click", (e) => {
     const o = e.target.closest("[data-n]"); if (!o) return;
     chN = +o.dataset.n; $("c-opts").querySelectorAll(".v-opt").forEach((x) => x.classList.toggle("on", x === o));
@@ -997,6 +1004,74 @@ function delVisible() {
   const q = $("d-search").value.trim().toLowerCase();
   return q ? delItems.filter((x) => (x.title || "").toLowerCase().includes(q)) : delItems;
 }
+/* ---------------- playlist: pick the videos (whole playlist switched off) ---------------- */
+let plItems = [], plPick = new Set(), plTitle = "", plQuery = "";
+const plVisible = () => plItems.filter((x) => !plQuery || x.title.toLowerCase().includes(plQuery));
+async function openPlaylistPicker(url, quality) {
+  plItems = []; plPick = new Set(); plQuery = ""; plTitle = "";
+  $("pl-search").value = "";
+  $("pl-sub").textContent = url;
+  $("pl-q").innerHTML = (boot.qualities || []).map((q) => `<option value="${esc(q)}">${esc(t("q." + q))}</option>`).join("");
+  $("pl-q").value = quality && quality !== "__choose" ? quality : "Best";
+  $("pl-list").innerHTML = `<div class="v-loading"><span class="spin"></span>${t("pl.loading")}</div>`;
+  $("pl-go").disabled = true; $("pl-go-t").textContent = t("pl.go0"); $("pl-count").textContent = "";
+  open_("plpick");
+  const r = await API.playlist_items(url);
+  if (!$("plpick").classList.contains("open")) return;
+  if (!r || !r.ok) { $("pl-list").innerHTML = `<div class="v-loading err">${esc(t("v.err", { e: (r && r.msg) || "?" }))}</div>`; return; }
+  plTitle = r.title || "";
+  plItems = r.items.map((x, i) => ({ ...x, key: String(i) }));
+  // the video in the link (…watch?v=ID&list=…) is ticked; a playlist page ticks them all
+  const vid = (url.match(/[?&]v=([\w-]{11})/) || [])[1];
+  plItems.forEach((x) => { if (!vid || x.id === vid) plPick.add(x.key); });
+  $("pl-sub").textContent = t("pl.sub", { title: plTitle, n: plItems.length });
+  renderPicker();
+  const first = $("pl-list").querySelector(".del-row.on");
+  if (first && vid) first.scrollIntoView({ block: "center" });
+}
+function renderPicker() {
+  const vis = plVisible();
+  $("pl-list").innerHTML = vis.length ? vis.map((x, i) => `<div class="del-row${plPick.has(x.key) ? " on" : ""}" data-k="${x.key}">
+      <label class="check pick"><input type="checkbox"${plPick.has(x.key) ? " checked" : ""}><i></i></label>
+      <div class="thumb">${x.thumb ? `<img src="${esc(x.thumb)}" alt="" class="ok" loading="lazy" onerror="this.remove()">` : ""}${svg("video")}</div>
+      <div class="info"><div class="title" title="${esc(x.title)}">${esc(x.title)}</div>
+        <div class="sub">${iso("#" + (plItems.indexOf(x) + 1))}${x.duration ? " · " + iso(fmtDur(x.duration)) : ""}</div></div>
+      <div class="size"></div></div>`).join("") : `<div class="del-empty">${t("d.empty")}</div>`;
+  updatePicker();
+}
+function updatePicker() {
+  const vis = plVisible(), on = vis.filter((x) => plPick.has(x.key)).length;
+  $("pl-all").checked = vis.length > 0 && on === vis.length;
+  $("pl-all").indeterminate = on > 0 && on < vis.length;
+  $("pl-count").textContent = t("pl.count", { n: plPick.size, all: plItems.length });
+  $("pl-go").disabled = !plPick.size;
+  $("pl-go-t").textContent = plPick.size ? t("pl.go", { n: plPick.size }) : t("pl.go0");
+}
+function bindPicker() {
+  $("pl-list").addEventListener("click", (e) => {
+    const row = e.target.closest(".del-row");
+    if (!row) return;
+    e.preventDefault();
+    const k = row.dataset.k;
+    if (plPick.has(k)) plPick.delete(k); else plPick.add(k);
+    row.classList.toggle("on", plPick.has(k));
+    row.querySelector("input").checked = plPick.has(k);
+    updatePicker();
+  });
+  $("pl-all").addEventListener("change", (e) => {
+    plVisible().forEach((x) => (e.target.checked ? plPick.add(x.key) : plPick.delete(x.key)));
+    renderPicker();
+  });
+  $("pl-search").addEventListener("input", (e) => { plQuery = e.target.value.trim().toLowerCase(); renderPicker(); });
+  $("pl-go").addEventListener("click", async () => {
+    const picked = plItems.filter((x) => plPick.has(x.key)).map((x) => ({ url: x.url, title: x.title }));
+    if (!picked.length) return;
+    $("pl-go").disabled = true;
+    await API.add_picked(picked, $("pl-q").value, plTitle, { queue: $("queue").value });
+    close_("plpick"); scrollToEnd = true;
+  });
+}
+
 function renderDelete() {
   const vis = delVisible();
   const list = $("d-list");
@@ -1189,6 +1264,14 @@ function bindMain() {
     else toast(t("paste.empty"), "info");
   });
   $("url").addEventListener("keydown", (e) => { if (e.key === "Enter") addUrl(); });
+  // "Download whole playlist" only means something for a playlist link: show it only then
+  const listToggle = $("playlist").closest("label");
+  const showListToggle = () => {
+    const u = $("url").value.trim();
+    listToggle.hidden = !/^https?:\/\/\S*([?&]list=|\/playlist\b)/i.test(u);
+  };
+  showListToggle();
+  $("url").addEventListener("input", showListToggle);
   // a video link pasted with "Choose quality" selected: start reading it before Download is pressed
   let pre = 0;
   $("url").addEventListener("input", () => {

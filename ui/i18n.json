@@ -400,7 +400,20 @@
   "chip.at": "Starts {t}",
   "a.startnow": "Start now",
   "time.am": "AM",
-  "time.pm": "PM"
+  "time.pm": "PM",
+  "m.phase.merge": "Joining video and audio…",
+  "m.phase.audio": "Making the audio file…",
+  "m.phase.cover": "Adding the cover picture…",
+  "m.phase.subs": "Adding the subtitles…",
+  "m.phase.meta": "Adding the video details…",
+  "m.phase.finish": "Finishing the file…",
+  "pl.title": "Choose the videos",
+  "pl.loading": "Reading the playlist…",
+  "pl.sub": "{title} · {n} videos",
+  "pl.count": "{n} of {all} ticked",
+  "pl.go": "Download {n}",
+  "pl.go0": "Tick the videos you want",
+  "toast.picked": "{n} videos added from {title}"
  },
  "ar": {
   "f.all": "كل التحميلات",
@@ -803,6 +816,19 @@
   "chip.at": "هيبدأ {t}",
   "a.startnow": "ابدأ دلوقتي",
   "time.am": "ص",
-  "time.pm": "م"
+  "time.pm": "م",
+  "m.phase.merge": "بيدمج الصورة مع الصوت…",
+  "m.phase.audio": "بيجهّز ملف الصوت…",
+  "m.phase.cover": "بيضيف صورة الغلاف…",
+  "m.phase.subs": "بيضيف الترجمة…",
+  "m.phase.meta": "بيضيف بيانات الفيديو…",
+  "m.phase.finish": "بيجهّز الملف…",
+  "pl.title": "اختار الفيديوهات",
+  "pl.loading": "بيقرا قائمة التشغيل…",
+  "pl.sub": "{title} · {n} فيديو",
+  "pl.count": "{n} من {all} متعلّم عليهم",
+  "pl.go": "تحميل {n}",
+  "pl.go0": "علّم على الفيديوهات اللي عايزها",
+  "toast.picked": "اتضاف {n} فيديو من {title}"
  }
 }

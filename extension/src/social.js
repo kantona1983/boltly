@@ -131,7 +131,6 @@
   function send() {
     if (!current) return;
     const url = postUrl(current);
-    if (!current.paused) current.pause();          // you're picking a download, not watching
     // the file the page is playing: if yt-dlp can't read the post, Boltly can still save it
     const src = /^https?:/.test(current.currentSrc || "") ? current.currentSrc : "";
     const og = document.querySelector("meta[property='og:title']");

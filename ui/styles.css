@@ -176,6 +176,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .chip-btn svg { width: 14px; height: 14px; }
 .chip-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .toggle { display: inline-flex; align-items: center; gap: 9px; margin-inline-start: auto; cursor: pointer; white-space: nowrap; }
+.toggle[hidden] { display: none; }
 .switch { position: relative; width: 36px; height: 20px; flex: none; }
 .switch input { opacity: 0; position: absolute; inset: 0; margin: 0; cursor: pointer; }
 .switch i { position: absolute; inset: 0; background: var(--track); border-radius: 20px; transition: background .2s;
@@ -649,3 +650,11 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
           border: 1px solid var(--line); font: 11px/1.45 Consolas, Menlo, monospace; color: var(--text-2); white-space: pre-wrap;
           user-select: text; word-break: break-all; }
 .xchip.nosubs { color: var(--amber); background: rgba(245, 165, 36, .13); }
+
+/* ---------- playlist: pick the videos ---------- */
+.pick-sheet .del-row.on { background: var(--active); }
+.check.pick input:checked + i, .pick-sheet .check input:checked + i { background: var(--accent); border-color: var(--accent); }
+.check.pick input:indeterminate + i { background: var(--accent); border-color: var(--accent); }
+.pick-sheet .pl-gap { flex: 1; }
+.pick-sheet .del-foot { justify-content: flex-end; }
+.pick-sheet .del-row .thumb img { width: 100%; height: 100%; object-fit: cover; }

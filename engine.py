@@ -210,6 +210,7 @@ class Task:
         self.limit = kw.get("limit", 0)               # channel: only the latest N videos
         # runtime only
         self.speed = 0.0
+        self.phase = ""                               # after the download: "merge", "cover"... (videos)
         self.requeue = False                          # stopped by the schedule, not by the user
         self.stop_event = threading.Event()
         self.lock = threading.Lock()
@@ -283,14 +284,24 @@ class Manager:
         self.save()
         return t
 
-    def find_duplicate(self, url, kind=None):
-        """An existing download of the same thing (same YouTube video, or same link)."""
+    def find_duplicate(self, url, kind=None, quality=None, container=None):
+        """An existing download of the same thing: same YouTube video (or same link) AND the same
+        kind of file. The same video as MP3 next to an MP4, or in another quality, is a different
+        file, not a repeat. quality/container None = don't compare them (any copy counts)."""
         vid = youtube_id(url)
         key = url.split("#")[0]
+
+        def form(q, c):
+            audio = (q or "").startswith("Audio") or (c or "") in ("mp3", "m4a")
+            if audio:
+                return ("audio", c or ("m4a" if "M4A" in (q or "") else "mp3"))
+            return ("video", c or "mp4", q or "Best")
+        want = form(quality, container) if quality is not None or container is not None else None
         for t in self.tasks:
-            if vid and youtube_id(t.url) == vid:
-                return t
-            if not vid and t.url.split("#")[0] == key:
+            same = (vid and youtube_id(t.url) == vid) or (not vid and t.url.split("#")[0] == key)
+            if not same:
+                continue
+            if want is None or t.kind != "yt" or form(t.quality, t.container) == want:
                 return t
         return None
 
@@ -456,6 +467,7 @@ class Manager:
                 t.error = str(e)[:300]
         finally:
             t.speed = 0
+            t.phase = ""
             if t.requeue and t.status in (PAUSED, RUNNING):
                 t.status = QUEUED              # the schedule stopped it, it will continue later
             t.requeue = False
