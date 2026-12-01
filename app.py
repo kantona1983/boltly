@@ -1259,6 +1259,11 @@ class Boltly:
             return
         self.quitting = True
         self.mgr.shutdown()
+        # safety net: if the window / menu-bar loop doesn't end (seen now and then on macOS),
+        # leave anyway — the download list is already saved by shutdown() above
+        t = threading.Timer(6, lambda: os._exit(0))
+        t.daemon = True
+        t.start()
         if self.tray:
             try:
                 self.tray.stop()

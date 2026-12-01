@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.6
+- **Quit always closes Boltly**: on a Mac it sometimes stayed open after Quit. Your download list is saved first, then Boltly closes for sure.
+- The Mac files (Apple chip and Intel) are back with this version.
+
 ## 1.6.5
 - **The Mac with an Apple chip (M1, M2, M3, M4) is back**: 1.6.4 came out without it because GitHub had no Apple-chip Mac free to build it. It is now built and tested on the latest macOS.
 - Everything new in 1.6.4 is in this version too.
