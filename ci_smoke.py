@@ -87,8 +87,12 @@ def main():
     ok = False
     try:
         print("ping:", wait(lambda: call("/ping"), 60, "the local API"))
-        wait(lambda: os.path.exists(TRACE) and "interface ready" in open(TRACE).read(), 60,
-             "the interface to load")
+        try:
+            wait(lambda: os.path.exists(TRACE) and "interface ready" in open(TRACE).read(), 60,
+                 "the interface to load")
+        except SystemExit:
+            print("trace so far:\n" + (open(TRACE).read().strip() if os.path.exists(TRACE) else "(no trace file)"))
+            raise
         print(f"interface ready after {time.time() - t0:.1f}s")
         print(open(TRACE).read().strip())
         if sys.platform == "darwin" and "menu-bar icon shown" not in open(TRACE).read():
