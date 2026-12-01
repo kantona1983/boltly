@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.5
+- **The Mac with an Apple chip (M1, M2, M3, M4) is back**: 1.6.4 came out without it because GitHub had no Apple-chip Mac free to build it. It is now built and tested on the latest macOS.
+- Everything new in 1.6.4 is in this version too.
+
 ## 1.6.4
 - **No more downloads that sit at 100 %.** After a video's last byte, Boltly still joins the picture and the sound and adds the cover and subtitles: the list now says which step it is on ("Joining video and audio…") with a moving bar.
 - The video you're watching keeps playing when you press **Download** on it.
