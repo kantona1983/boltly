@@ -56,6 +56,8 @@ CloseApplications=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
+; ffmpeg comes as .7z, Deno as .zip (downloaded during setup only if they're missing)
+ArchiveExtraction=full
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -80,6 +82,12 @@ en.QuitFirst=Please quit Boltly (right-click its icon next to the clock) and try
 ar.QuitFirst=من فضلك اقفل Boltly (كليك يمين على أيقونته جنب الساعة) وحاول تاني.
 en.DeleteData=Also delete your Boltly settings and download list?%n%nYour downloaded files are not touched either way.
 ar.DeleteData=تمسح كمان إعدادات Boltly وقائمة التحميلات؟%n%nالملفات اللي نزّلتها مش هتتمسح في الحالتين.
+en.ToolsTitle=Getting the video tools
+ar.ToolsTitle=تحميل أدوات الفيديو
+en.ToolsDesc=Boltly needs ffmpeg and Deno for videos and MP3. They are downloaded from their official sites and checked.
+ar.ToolsDesc=Boltly محتاج ffmpeg و Deno للفيديوهات والـ MP3. بيتحمّلوا من مواقعهم الرسمية ويتأكّد إنهم سليمين.
+en.ToolsFailed=The video tools couldn't be downloaded now (%1).%n%nBoltly will be installed anyway and will download them by itself the next time it starts with internet.
+ar.ToolsFailed=معرفناش ننزّل أدوات الفيديو دلوقتي (%1).%n%nBoltly هيتسطّب عادي، وهينزّلهم لوحده أول ما يفتح والنت شغال.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:Shortcuts}"
@@ -89,6 +97,17 @@ Name: "autostart"; Description: "{cm:AutoStart}"; GroupDescription: "{cm:Startup
 Source: "dist\Boltly\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "extension\chromium\*"; DestDir: "{app}\extension\chromium"; Flags: ignoreversion recursesubdirs
 Source: "extension\firefox\*"; DestDir: "{app}\extension\firefox"; Flags: ignoreversion recursesubdirs
+; ffmpeg and Deno, downloaded by [Code] below only if this PC doesn't have them yet; Boltly keeps
+; them up to date afterwards (tools.py uses the same folder)
+Source: "{tmp}\ffmpeg.7z"; DestDir: "{localappdata}\Boltly\tools\ffmpeg"; Check: GotTool('ffmpeg'); \
+  Flags: external extractarchive recursesubdirs createallsubdirs ignoreversion skipifsourcedoesntexist
+Source: "{tmp}\deno.zip"; DestDir: "{localappdata}\Boltly\tools\deno"; Check: GotTool('deno'); \
+  Flags: external extractarchive recursesubdirs createallsubdirs ignoreversion skipifsourcedoesntexist
+
+[UninstallDelete]
+; Boltly's own copies of ffmpeg / Deno (not ones installed some other way)
+Type: filesandordirs; Name: "{localappdata}\Boltly\tools"
+Type: dirifempty; Name: "{localappdata}\Boltly"
 
 [InstallDelete]
 ; shortcuts from the LiteDM and Flash DM days
@@ -113,9 +132,120 @@ const
   UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{7C1B5E1E-4D7B-4E43-9E7B-1D2A6F0C5A11}_is1';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   Mutexes = 'BoltlyMutex,FlashDMMutex,LiteDMMutex';
+  FfmpegUrl = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.7z';
+  DenoUrl = 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip';
 var
   WasRunning: Boolean;
   OldDir: String;
+  DownloadPage: TDownloadWizardPage;
+  NeedFfmpeg, NeedDeno, HaveFfmpeg, HaveDeno: Boolean;
+  FfmpegSha, DenoSha: String;
+
+function ToolsDir(): String;
+begin
+  Result := ExpandConstant('{localappdata}\Boltly\tools');
+end;
+
+{ already on this PC? (PATH, winget's links, or Boltly's own copy) }
+function OnPC(Exe, Tool: String): Boolean;
+begin
+  Result := (FileSearch(Exe, GetEnv('PATH')) <> '') or
+            FileExists(ExpandConstant('{localappdata}\Microsoft\WinGet\Links\') + Exe) or
+            FileExists(ToolsDir() + '\' + Tool + '\.sha');
+end;
+
+{ the first 64-character hex run in a .sha256 file (formats differ between sites) }
+function ShaIn(FileName: String): String;
+var
+  S: AnsiString;
+  Run: String;
+  I: Integer;
+  C: Char;
+begin
+  Result := '';
+  if not LoadStringFromFile(FileName, S) then
+    Exit;
+  Run := '';
+  for I := 1 to Length(S) do
+  begin
+    C := Chr(Ord(S[I]));
+    if ((C >= '0') and (C <= '9')) or ((C >= 'a') and (C <= 'f')) or ((C >= 'A') and (C <= 'F')) then
+    begin
+      Run := Run + C;
+      if Length(Run) = 64 then
+      begin
+        Result := Lowercase(Run);
+        Exit;
+      end;
+    end
+    else
+      Run := '';
+  end;
+end;
+
+function PublishedSha(Url, Name: String): String;
+begin
+  DownloadTemporaryFile(Url, Name, '', nil);
+  Result := ShaIn(ExpandConstant('{tmp}\') + Name);
+  if Result = '' then
+    RaiseException('no checksum for ' + Name);
+end;
+
+function GotTool(Tool: String): Boolean;
+begin
+  if Tool = 'ffmpeg' then
+    Result := HaveFfmpeg
+  else
+    Result := HaveDeno;
+end;
+
+procedure InitializeWizard;
+begin
+  DownloadPage := CreateDownloadPage(CustomMessage('ToolsTitle'), CustomMessage('ToolsDesc'), nil);
+  DownloadPage.ShowBaseNameInsteadOfUrl := True;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID <> wpReady then
+    Exit;
+  { /forcetools=1 (tests): download them even if the PC has them }
+  NeedFfmpeg := not OnPC('ffmpeg.exe', 'ffmpeg') or (ExpandConstant('{param:forcetools|0}') = '1');
+  NeedDeno := not (OnPC('deno.exe', 'deno') or (FileSearch('node.exe', GetEnv('PATH')) <> '')) or
+              (ExpandConstant('{param:forcetools|0}') = '1');
+  HaveFfmpeg := False;
+  HaveDeno := False;
+  if not (NeedFfmpeg or NeedDeno) then
+    Exit;
+  DownloadPage.Clear;
+  DownloadPage.Show;
+  try
+    try
+      if NeedFfmpeg then
+      begin
+        FfmpegSha := PublishedSha(FfmpegUrl + '.sha256', 'ffmpeg.sha256');
+        DownloadPage.Add(FfmpegUrl, 'ffmpeg.7z', FfmpegSha);
+      end;
+      if NeedDeno then
+      begin
+        DenoSha := PublishedSha(DenoUrl + '.sha256sum', 'deno.sha256');
+        DownloadPage.Add(DenoUrl, 'deno.zip', DenoSha);
+      end;
+      DownloadPage.Download;
+      HaveFfmpeg := NeedFfmpeg;
+      HaveDeno := NeedDeno;
+    except
+      { no internet, a site down, the user pressed Cancel: install Boltly anyway, it gets the
+        tools by itself when it starts }
+      if not DownloadPage.AbortedByUser then
+        SuppressibleMsgBox(FmtMessage(CustomMessage('ToolsFailed'), [GetExceptionMessage]),
+                           mbInformation, MB_OK, IDOK);
+    end;
+  finally
+    DownloadPage.Hide;
+  end;
+end;
 
 { Ask a running copy (Boltly, Flash DM or LiteDM) to save its downloads and exit. }
 function QuitApp(Dir: String): Boolean;
@@ -170,6 +300,14 @@ begin
        (FileExists(OldDir + 'LiteDM.exe') or FileExists(OldDir + 'FlashDM.exe')) and
        FileExists(OldDir + 'unins000.exe') then
       DelTree(OldDir, True, True, True);
+  end;
+  { which build of each tool this is, so Boltly's weekly check knows when there's a newer one }
+  if CurStep = ssPostInstall then
+  begin
+    if HaveFfmpeg then
+      SaveStringToFile(ToolsDir() + '\ffmpeg\.sha', FfmpegSha, False);
+    if HaveDeno then
+      SaveStringToFile(ToolsDir() + '\deno\.sha', DenoSha, False);
   end;
   { it was running before the update: start it again in the tray so downloads continue }
   if (CurStep = ssPostInstall) and WasRunning then

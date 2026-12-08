@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+- **No more installing ffmpeg and Deno yourself.** The Windows installer checks whether this PC already has them; if not, it downloads them from their official sites while installing (with a progress bar), checks them against their published checksums and sets them up for Boltly.
+- **Mac:** the first time Boltly opens it gets them by itself — no Homebrew needed. The status bar shows the progress.
+- Boltly keeps its own copies up to date: it looks for newer versions once a week.
+- No internet while installing? Boltly is installed anyway and downloads them the next time it starts. The **Install** buttons in Settings → Video now do the same download.
+
 ## 1.6.6
 - **Quit always closes Boltly**: on a Mac it sometimes stayed open after Quit. Your download list is saved first, then Boltly closes for sure.
 - The Mac files (Apple chip and Intel) are back with this version.

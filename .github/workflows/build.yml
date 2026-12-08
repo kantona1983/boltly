@@ -33,6 +33,18 @@ jobs:
           ./build_mac.sh
       - name: Smoke test (opens the app, downloads a file through the extension API, quits)
         run: python ci_smoke.py "dist/Boltly.app/Contents/MacOS/Boltly"
+      - name: Video tools (ffmpeg, Deno) download the way Boltly does on first start
+        run: |
+          BOLTLY_TOOLS_DIR="$RUNNER_TEMP/boltly-tools" python -c "
+          import subprocess, tools
+          for t in ('ffmpeg', 'deno'):
+              ok, msg = tools.install(t)
+              assert ok, (t, msg)
+              exe = tools._own(t, t)
+              print(t, exe, subprocess.run([exe, '-version' if t == 'ffmpeg' else '--version'], capture_output=True, text=True).stdout.splitlines()[0])
+          print('ffprobe', tools._own('ffmpeg', 'ffprobe'))
+          assert tools._own('ffmpeg', 'ffprobe')
+          "
       - name: Safari extension
         if: matrix.safari
         continue-on-error: true

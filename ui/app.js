@@ -472,6 +472,9 @@ function updateChrome(st) {
   // status bar
   $("sb-speed").textContent = perSec(st.speed || 0);
   $("sb-active").textContent = t("sb.active", { n: active, q: c.active - active });
+  const tw = $("sb-tools");
+  tw.hidden = !st.tools;
+  if (st.tools) $("sb-tools-t").textContent = t("sb.tools", { tool: st.tools.tool, pct: iso(st.tools.pct + "%") });
   const dw = $("sb-disk-w");
   dw.hidden = st.disk == null;
   if (st.disk != null) {

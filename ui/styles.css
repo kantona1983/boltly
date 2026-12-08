@@ -327,6 +327,9 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
              font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sb-item { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .sb-item svg { width: 14px; height: 14px; color: var(--text-3); }
+.sb-item[hidden] { display: none; }
+.sb-tools { color: var(--accent); font-weight: 600; }
+.sb-tools .spin { width: 12px; height: 12px; }
 .sb-speed b { font-weight: 700; color: var(--text); min-width: 70px; }
 .sb-speed svg { color: var(--accent); }
 .sb-sep { width: 1px; height: 16px; background: var(--line); flex: none; }

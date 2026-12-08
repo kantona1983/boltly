@@ -15,7 +15,7 @@ Boltly (was "LiteDM" before 1.1): a light download manager for Windows and macOS
 - `plat.py` — EVERYTHING that differs between Windows and macOS (clipboard, open/reveal,
   single instance, autostart, notifications, browsers, data dir). Keep platform code here.
 - `engine.py` (downloads/queue/state), `ytdl.py` (yt-dlp), `server.py` (extension API),
-  `settings.py`, `tools.py` (ffmpeg/Deno: winget or Homebrew), `categories.py`.
+  `settings.py`, `tools.py` (ffmpeg/Deno, see v1.7), `categories.py`.
 - `ytupdate.py` — downloads newer yt-dlp zipapp (SHA-256 checked) into APP_DIR/ytdlp and loads
   `yt_dlp` from it via a meta_path finder (must run before anything imports yt_dlp).
 - `i18n.py` + `ui/i18n.json` — en/ar strings shared by Python (tray, notifications) and the UI.
@@ -79,6 +79,22 @@ Boltly (was "LiteDM" before 1.1): a light download manager for Windows and macOS
 - App is ad-hoc signed only: first launch needs System Settings → Privacy & Security → Open Anyway,
   or `xattr -dr com.apple.quarantine "/Applications/Boltly.app"`. Windows shows SmartScreen
   ("More info → Run anyway"). Real fix = paid code-signing (Apple Developer ID + notarization).
+
+## v1.7: ffmpeg / Deno without asking the user
+- tools.py keeps Boltly's own copies in TOOLS_DIR (%LOCALAPPDATA%\Boltly\tools, macOS
+  ~/Library/Application Support/Boltly/tools; BOLTLY_TOOLS_DIR overrides for tests), one folder per
+  tool with a `.sha` file naming the build. Own copies are found first, then PATH/winget/Homebrew.
+- Sources: Windows ffmpeg = gyan.dev essentials .7z, macOS ffmpeg + ffprobe = ffmpeg.martin-riedl.de
+  (newest release id read from /info/history/macos/<arch>/release), Deno = GitHub latest release zip.
+  Every download is checked against the published SHA-256 and unpacked with the system bsdtar
+  (Windows: System32\tar.exe, which reads 7z; Git's tar can't).
+- installer.iss downloads missing ones on wpReady (CreateDownloadPage, ArchiveExtraction=full,
+  [Files] external+extractarchive with Check: GotTool) and writes the .sha files; `/forcetools=1`
+  forces it (tests). A failed download never stops the install.
+- app._tools_loop: 3 s after start downloads missing tools (macOS first run, Windows without
+  internet), then weekly checks own copies (tools.has_update) and updates quietly. Progress in
+  state()["tools"] -> status bar #sb-tools. BOLTLY_NO_TOOLS=1 turns the loop off.
+- CI (mac jobs) runs tools.install for both tools for real.
 
 ## Gotchas learned the hard way
 - Hidden WebView pages throttle timers and paint no frames: don't wait on

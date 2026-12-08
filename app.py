@@ -153,7 +153,8 @@ class Api:
                 if choose else "",
                 "dups": [dict(token=k, **v["show"]) for k, v in a.dups.items()],
                 "power": power, "hold": a.mgr.hold_scheduled, "limit": LIMITER.rate,
-                "when_done": a.cfg["when_done"], "update": updater.ready(), "disk": self._disk_free()}
+                "when_done": a.cfg["when_done"], "update": updater.ready(), "disk": self._disk_free(),
+                "tools": a.tools_job}
 
     _disk = (0.0, None)
 
@@ -543,7 +544,7 @@ class Api:
         return True
 
     def install_tool(self, tool):
-        ok, msg = tools.install(tool)
+        ok, msg = self._app.install_tool(tool)
         return [ok, msg]
 
     def copy(self, text):
@@ -581,6 +582,8 @@ class Boltly:
         self.pending_choose = ""       # video link to open in the "Choose quality" card
         self.choose_info = {}          # that link -> its site's cookies, browser name, the page's file
         self.card_win = None           # the small "Choose quality" window
+        self.tools_job = None          # {"tool", "pct"} while ffmpeg / Deno download
+        self._tools_lock = threading.Lock()
         self.card_req = None           # the video it shows
         self.vinfo = {}                # link -> video info being read / read (the card opens faster)
         self.vinfo_lock = threading.Lock()
@@ -1344,6 +1347,51 @@ class Boltly:
                     return
                 time.sleep(1)
 
+    # ---------------------------------------------------------------- ffmpeg / Deno
+    def install_tool(self, tool, quiet=False):
+        """Download one helper program into Boltly's tools folder (one at a time).
+        The status bar shows the progress through state()["tools"]."""
+        with self._tools_lock:
+            self.tools_job = {"tool": tool, "pct": 0}
+
+            def prog(f):
+                self.tools_job = {"tool": tool, "pct": round(f * 100)}
+            try:
+                ok, msg = tools.install(tool, prog)
+            finally:
+                self.tools_job = None
+        (logs.info if ok else logs.error)("tool %s: %s", tool, "installed" if ok else "failed: " + msg)
+        if ok and not quiet:
+            self.toast("toast.tools.ok", "ok", tool=tool)
+        elif not ok:
+            self.toast("toast.tools.err", "err", tool=tool, msg=msg)
+        return ok, msg
+
+    def _tools_loop(self):
+        """Missing ffmpeg / Deno are downloaded a few seconds after start (macOS has no
+        installer to do it; on Windows it repairs a setup done without internet). Boltly's
+        own copies are checked for new versions once a week."""
+        time.sleep(3)
+        for tool in tools.missing():
+            if self.quitting:
+                return
+            self.install_tool(tool)
+        while not self.quitting:
+            for tool in tools.own_tools():
+                if self.quitting or not tools.update_due(tool):
+                    continue
+                try:
+                    newer = tools.has_update(tool)
+                except Exception as e:  # noqa: BLE001  (offline: try again next round)
+                    logs.info("tool %s: update check failed: %s", tool, e)
+                    continue
+                if newer:
+                    self.install_tool(tool, quiet=True)
+            for _ in range(6 * 3600):
+                if self.quitting:
+                    return
+                time.sleep(1)
+
     def _install_mac_handlers(self):
         """macOS: clicking the Dock icon reopens the window; Cmd+Q really quits."""
         try:
@@ -1405,6 +1453,8 @@ class Boltly:
         threading.Thread(target=self._clipboard_loop, daemon=True).start()
         threading.Thread(target=self._tray_title_loop, daemon=True).start()
         threading.Thread(target=self._ytdlp_update_loop, daemon=True).start()
+        if not os.environ.get("BOLTLY_NO_TOOLS"):
+            threading.Thread(target=self._tools_loop, daemon=True).start()
         threading.Thread(target=self._schedule_loop, daemon=True).start()
         threading.Thread(target=self._progress_loop, daemon=True).start()
         threading.Thread(target=self._app_update_loop, daemon=True).start()
